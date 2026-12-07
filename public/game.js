@@ -3093,9 +3093,12 @@
       const res = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
       let data = null;
       try { data = await res.json(); } catch (e) { /* noop */ }
+      // Подпись Telegram живёт ограниченное время: в давно открытой игре просим открыть её заново (один раз)
+      if (res.status === 401 && initData && !staleSessionWarned) { staleSessionWarned = true; showToast('Сессия устарела — закройте и откройте игру заново'); }
       return { ok: res.ok, status: res.status, data };
     } catch (e) { return { ok: false, status: 0, data: null }; }
   }
+  let staleSessionWarned = false;
   let syncing = false, syncTimer = null;
   function scheduleSync(delay) { if (playerId === 'guest') return; clearTimeout(syncTimer); syncTimer = setTimeout(syncWithServer, delay == null ? 2500 : delay); }
   function userQS() { return new URLSearchParams({ telegram_id: playerId, name: tgUser ? tgUser.first_name || '' : '', username: tgUser ? tgUser.username || '' : '' }).toString(); }
