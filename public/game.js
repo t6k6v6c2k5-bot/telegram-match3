@@ -132,22 +132,52 @@
     const g = ctx.createGain(); g.gain.setValueAtTime(vol || 0.3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f).connect(g).connect(master); src.start(t0);
   }
+  /* Звуки — записанные сэмплы (public/sfx, CC0). Пока файл не загрузился или не декодировался,
+     играет прежний синтезированный вариант, так что тишины не бывает. */
+  const SFX = ['click', 'select', 'swap', 'nope', 'pop', 'thud', 'special', 'zap', 'booster', 'goal', 'star', 'coin', 'win', 'chest', 'build'];
+  const sfxBuf = {};
+  let sfxLoading = false;
+  function loadSfx() {
+    const ctx = actx; if (!ctx || sfxLoading) return;
+    sfxLoading = true;
+    SFX.forEach((name) => {
+      fetch('sfx/' + name + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        .then((buf) => { sfxBuf[name] = buf; }).catch(() => { /* останется синтезированный звук */ });
+    });
+  }
+  /** Проиграть сэмпл. rate — высота/скорость, vol — громкость, delay — задержка в секундах. Вернёт false, если сэмпла ещё нет. */
+  function sfx(name, rate, vol, delay) {
+    if (!state.sound) return true;
+    const ctx = ensureAudio(); if (!ctx) return true;
+    loadSfx();
+    const buf = sfxBuf[name]; if (!buf) return false;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate || 1;
+    const g = ctx.createGain(); g.gain.value = vol == null ? 0.9 : vol;
+    src.connect(g).connect(master); src.start(ctx.currentTime + (delay || 0));
+    return true;
+  }
   const Sound = {
-    click() { tone(660, 0.07, 'sine', 0.15); },
-    select() { tone(520, 0.05, 'triangle', 0.12); },
-    swap() { tone(380, 0.09, 'sine', 0.12, 0, 560); },
-    nope() { tone(200, 0.12, 'square', 0.08); tone(160, 0.12, 'square', 0.08, 0.08); },
-    pop(combo) { const b = 520 * Math.pow(1.12, Math.min(combo - 1, 8)); tone(b, 0.12, 'triangle', 0.2, 0, b * 1.6); tone(b * 1.5, 0.1, 'sine', 0.08, 0.03); },
-    special() { tone(700, 0.18, 'sawtooth', 0.1, 0, 1400); tone(1050, 0.2, 'triangle', 0.12, 0.05); },
-    boom() { noise(0.35, 0.35, 900); tone(100, 0.3, 'sine', 0.4, 0, 40); },
-    zap() { noise(0.2, 0.2, 3000); tone(1200, 0.18, 'sawtooth', 0.08, 0, 300); },
-    booster() { tone(300, 0.2, 'square', 0.12, 0, 900); },
-    coin() { tone(1300, 0.07, 'square', 0.07); tone(1750, 0.1, 'square', 0.07, 0.06); },
-    star(i) { tone(660 * Math.pow(1.26, i), 0.25, 'triangle', 0.2); tone(990 * Math.pow(1.26, i), 0.25, 'sine', 0.1, 0.05); },
-    win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.18, i * 0.11)); },
-    build() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.2, 'triangle', 0.16, i * 0.07)); noise(0.2, 0.1, 2000, 0.25); },
-    chest() { noise(0.3, 0.2, 1500); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.15, 0.25 + i * 0.08)); },
-    goal() { tone(880, 0.12, 'sine', 0.12); tone(1320, 0.18, 'sine', 0.12, 0.08); }
+    click() { sfx('click', 1, 0.7) || tone(660, 0.07, 'sine', 0.15); },
+    select() { sfx('select', 1, 0.8) || tone(520, 0.05, 'triangle', 0.12); },
+    swap() { sfx('swap', 1.1, 0.8) || tone(380, 0.09, 'sine', 0.12, 0, 560); },
+    nope() { sfx('nope', 1, 0.7) || (tone(200, 0.12, 'square', 0.08), tone(160, 0.12, 'square', 0.08, 0.08)); },
+    // каскад: каждый следующий хлопок немного выше — слышно, как растёт комбо
+    pop(combo) {
+      const k = Math.min((combo || 1) - 1, 10);
+      if (sfx('pop', Math.pow(1.07, k), 1)) return;
+      const b = 520 * Math.pow(1.12, Math.min(k, 8)); tone(b, 0.12, 'triangle', 0.2, 0, b * 1.6); tone(b * 1.5, 0.1, 'sine', 0.08, 0.03);
+    },
+    special() { sfx('special', 1, 0.9) || (tone(700, 0.18, 'sawtooth', 0.1, 0, 1400), tone(1050, 0.2, 'triangle', 0.12, 0.05)); },
+    boom() { if (sfx('thud', 0.5, 1)) { sfx('pop', 0.6, 0.7, 0.04); noise(0.25, 0.18, 700); } else { noise(0.35, 0.35, 900); tone(100, 0.3, 'sine', 0.4, 0, 40); } },
+    zap() { sfx('zap', 1.2, 0.9) || (noise(0.2, 0.2, 3000), tone(1200, 0.18, 'sawtooth', 0.08, 0, 300)); },
+    booster() { sfx('booster', 1, 0.9) || tone(300, 0.2, 'square', 0.12, 0, 900); },
+    coin() { if (sfx('coin', 1.15, 0.9)) sfx('coin', 1.45, 0.6, 0.07); else { tone(1300, 0.07, 'square', 0.07); tone(1750, 0.1, 'square', 0.07, 0.06); } },
+    star(i) { sfx('star', Math.pow(1.19, i || 0), 1) || (tone(660 * Math.pow(1.26, i), 0.25, 'triangle', 0.2), tone(990 * Math.pow(1.26, i), 0.25, 'sine', 0.1, 0.05)); },
+    win() { sfx('win', 1, 1) || [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.18, i * 0.11)); },
+    build() { sfx('build', 1, 1) || [392, 523, 659, 784].forEach((f, i) => tone(f, 0.2, 'triangle', 0.16, i * 0.07)); },
+    chest() { sfx('chest', 1, 1) || [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.15, 0.25 + i * 0.08)); },
+    goal() { sfx('goal', 1, 0.9) || (tone(880, 0.12, 'sine', 0.12), tone(1320, 0.18, 'sine', 0.12, 0.08)); }
   };
 
   /* ============================================================
@@ -159,22 +189,22 @@
     neon: { name: 'Неон-кубы', emojis: ['🟥', '🟨', '🟪', '🟦', '🟧', '🟩'], price: 1500 },
     animals: { name: 'Зверята', emojis: ['🦊', '🐥', '🦄', '🐳', '🐯', '🐸'], price: 2500 },
     sports: { name: 'Спорт', emojis: ['🥊', '🎾', '🔮', '🏐', '🏀', '🥎'], gems: 40 },
-    candy: { name: 'Сладости', emojis: ['🍓', '🍯', '🍇', '🧁', '🍩', '🍪'], unlock: 'Сад: Цитрусовая роща' },
-    space: { name: 'Космос', emojis: ['🪐', '⭐', '🔮', '🌍', '☄️', '👽'], unlock: 'Сад: Тропический остров' }
+    candy: { name: 'Сладости', emojis: ['🍓', '🍯', '🍇', '🧁', '🍩', '🍪'], unlock: 'Ферма: Цитрусовая роща' },
+    space: { name: 'Космос', emojis: ['🪐', '⭐', '🔮', '🌍', '☄️', '👽'], unlock: 'Ферма: Тропический остров' }
   };
   const FRAMES = {
     none: { name: 'Без рамки', icon: '⚪', price: 0 },
-    gold: { name: 'Золотая', icon: '✨', unlock: 'Сад: Фруктовая поляна', gems: 15 },
+    gold: { name: 'Золотая', icon: '✨', unlock: 'Ферма: Фруктовая ферма', gems: 15 },
     neon: { name: 'Неоновая', icon: '⚡', gems: 30 },
     fire: { name: 'Огненная', icon: '🔥', gems: 50 },
-    rainbow: { name: 'Радужная', icon: '🌈', unlock: 'Сад: Ягодный пляж' },
+    rainbow: { name: 'Радужная', icon: '🌈', unlock: 'Ферма: Ягодный берег' },
     season: { name: 'Сезонная', icon: '🎟️', unlock: 'Премиум-пропуск, уровень 20' }
   };
   const TITLES = {
     novice: { name: 'Новичок', icon: '🌱', price: 0 },
     baron: { name: 'Фруктовый Барон', icon: '👑', gems: 20 },
     master: { name: 'Мастер Блитца', icon: '⚡', gems: 40 },
-    gardener: { name: 'Главный Садовник', icon: '🌳', unlock: 'Сад: Сладкий город' },
+    gardener: { name: 'Главный Фермер', icon: '🌳', unlock: 'Ферма: Сладкий город' },
     legend: { name: 'Легенда', icon: '🏆', unlock: 'Пройди 50 уровней' },
     season: { name: 'Легенда сезона', icon: '🎟️', unlock: 'Премиум-пропуск, уровень 30' }
   };
@@ -197,9 +227,9 @@
   const PRE_BOOSTERS = ['rocket', 'bomb', 'rainbow'];
 
   const GARDEN_AREAS = [
-    { name: 'Фруктовая поляна', bg: ['#6fd36b', '#2e8b57'], items: [['🌱', 'Росток', 2], ['🌳', 'Яблоня', 3], ['🌷', 'Клумба', 3], ['🪑', 'Скамейка', 3], ['⛲', 'Фонтан', 4]], reward: { coins: 500, gems: 10, frame: 'gold' } },
-    { name: 'Цитрусовая роща', bg: ['#ffd36b', '#e67e22'], items: [['🍊', 'Апельсиновое дерево', 3], ['🏡', 'Домик', 4], ['🌻', 'Подсолнухи', 3], ['🛖', 'Беседка', 4], ['🎡', 'Колесо обозрения', 5]], reward: { coins: 800, gems: 15, skin: 'candy' } },
-    { name: 'Ягодный пляж', bg: ['#8fe3ff', '#f5d78e'], items: [['⛱️', 'Зонтик', 3], ['🍓', 'Грядка клубники', 4], ['🐚', 'Ракушки', 4], ['⛵', 'Лодка', 5], ['🏰', 'Песочный замок', 5]], reward: { coins: 1000, gems: 20, frame: 'rainbow' } },
+    { name: 'Фруктовая ферма', bg: ['#6fd36b', '#2e8b57'], items: [['🌱', 'Грядка', 2], ['🌳', 'Яблоня', 3], ['🐔', 'Курятник', 3], ['🚜', 'Трактор', 3], ['🏡', 'Фермерский дом', 4]], reward: { coins: 500, gems: 10, frame: 'gold' } },
+    { name: 'Цитрусовая роща', bg: ['#ffd36b', '#e67e22'], items: [['🍊', 'Апельсиновое дерево', 3], ['🐄', 'Коровник', 4], ['🌻', 'Подсолнухи', 3], ['🛖', 'Амбар', 4], ['🍯', 'Пасека', 5]], reward: { coins: 800, gems: 15, skin: 'candy' } },
+    { name: 'Ягодный берег', bg: ['#8fe3ff', '#f5d78e'], items: [['🫐', 'Кусты черники', 3], ['🍓', 'Грядка клубники', 4], ['🦆', 'Пруд с утками', 4], ['⛵', 'Лодка', 5], ['🏠', 'Домик у воды', 5]], reward: { coins: 1000, gems: 20, frame: 'rainbow' } },
     { name: 'Тропический остров', bg: ['#58d68d', '#0e6655'], items: [['🌴', 'Пальма', 4], ['🦜', 'Попугай', 4], ['🍍', 'Ананасы', 5], ['🛶', 'Каноэ', 5], ['🌋', 'Вулкан', 6]], reward: { coins: 1200, gems: 25, skin: 'space' } },
     { name: 'Сладкий город', bg: ['#f8a5c2', '#b03a6f'], items: [['🍭', 'Леденцы', 4], ['🧁', 'Кондитерская', 5], ['🍩', 'Пончики', 5], ['🎠', 'Карусель', 6], ['🏯', 'Дворец', 6]], reward: { coins: 1500, gems: 30, title: 'gardener' } },
     { name: 'Звёздная обсерватория', bg: ['#6c3ce0', '#1c1044'], items: [['🔭', 'Телескоп', 5], ['🚀', 'Ракета', 5], ['🛸', 'НЛО', 6], ['🪐', 'Планета', 6], ['🌌', 'Галактика', 7]], reward: { coins: 2000, gems: 40, chest: 'legend' } }
@@ -235,14 +265,14 @@
     { id: 'stars5', icon: '⭐', text: 'Заработай 5 звёзд', stat: 'stars', target: 5, reward: { gems: 4 } },
     { id: 'booster2', icon: '🔨', text: 'Используй 2 бустера', stat: 'boosters', target: 2, reward: { coins: 100 } },
     { id: 'perfect', icon: '🌟', text: 'Пройди уровень на ⭐⭐⭐', stat: 'perfect', target: 1, reward: { boosters: { bomb: 1 } } },
-    { id: 'build1', icon: '🏗️', text: 'Построй 1 объект в Саду', stat: 'build', target: 1, reward: { coins: 200 } }
+    { id: 'build1', icon: '🏗️', text: 'Построй 1 объект на Ферме', stat: 'build', target: 1, reward: { coins: 200 } }
   ];
   const ACHIEVEMENTS = [
     { id: 'levels', icon: '🚩', name: 'Путешественник', stat: () => state.unlockedLevel - 1, tiers: [5, 15, 30, 60, 100, 200] },
     { id: 'fruits', icon: '🍎', name: 'Сборщик урожая', stat: () => state.stats.totalCleared, tiers: [200, 1000, 5000, 15000, 50000, 150000] },
     { id: 'specials', icon: '💥', name: 'Подрывник', stat: () => state.stats.specialsMade, tiers: [10, 50, 200, 600, 1500, 4000] },
     { id: 'stars', icon: '⭐', name: 'Звездочёт', stat: () => totalStars(), tiers: [10, 40, 100, 200, 400, 700] },
-    { id: 'garden', icon: '🌳', name: 'Садовник', stat: () => state.stats.gardenBuilt, tiers: [3, 10, 25, 50, 100, 200] },
+    { id: 'garden', icon: '🚜', name: 'Фермер', stat: () => state.stats.gardenBuilt, tiers: [3, 10, 25, 50, 100, 200] },
     { id: 'combo', icon: '🔥', name: 'Мастер комбо', stat: () => state.stats.bestCombo, tiers: [3, 5, 7, 9, 12, 15] },
     { id: 'rich', icon: '💵', name: 'Богач', stat: () => state.stats.coinsEarned, tiers: [1000, 5000, 20000, 60000, 150000, 400000] }
   ];
@@ -680,7 +710,7 @@
     const area = gardenArea(state.garden.area);
     const next = area.items.findIndex((_, i) => !state.garden.built.includes(i));
     $('gardenTeaserIco').textContent = next >= 0 ? area.items[next][0] : '🌳';
-    $('gardenTeaserTitle').textContent = 'Сад: ' + area.name;
+    $('gardenTeaserTitle').textContent = 'Ферма: ' + area.name;
     $('gardenTeaserSub').textContent = next >= 0 ? `Далее: ${area.items[next][1]} — ⭐${area.items[next][2]} (у вас ⭐${state.starsBank})` : 'Область завершена!';
     $('gardenTeaserFill').style.width = (state.garden.built.length / area.items.length * 100) + '%';
     ensureDaily();
@@ -1053,7 +1083,7 @@
     const w = area.clientWidth, h = area.clientHeight;
     if (!w || !h) return;
     const S = st.size;
-    const side = Math.floor(Math.max(220, Math.min(w - 2, h - 2, 640)));
+    const side = Math.floor(Math.max(220, Math.min(w - 24, h - 24, 640))); // запас под деревянную раму поля
     board.pad = 3; board.gap = S >= 8 ? 1.5 : 2.5;
     board.cell = (side - board.pad * 2 - board.gap * (S - 1)) / S;
     board.side = side;
@@ -1646,7 +1676,7 @@
     [1, 2, 3].forEach((i) => { $('rs' + i).className = 'rs' + (i === 2 ? ' rs-mid' : ''); });
     $('resultMoves').textContent = `Ходов: ${r.moves} · Очки: ${fmt(r.score)}`;
     const pills = [['💵', '+' + r.coins + (serverSettings.doubleRewards ? ' (×2)' : '')]];
-    if (r.gained) pills.push(['⭐', '+' + r.gained + ' в Сад']);
+    if (r.gained) pills.push(['⭐', '+' + r.gained + ' на Ферму']);
     if (r.xp) pills.push(['🎟️', '+' + r.xp + ' XP']);
     $('resultRewards').innerHTML = pills.map(([i, t], k) => `<div class="reward-pill" style="animation-delay:${0.9 + k * 0.15}s">${i} ${esc(t)}</div>`).join('');
     const dbtn = $('btnDoubleReward');
@@ -1657,10 +1687,10 @@
     const gBtn = $('btnResultGarden');
     gBtn.className = 'btn btn-ghost';
     if (!state.tips.garden) {
-      noteText = '🌳 Открыт Волшебный Сад! Трать звёзды ⭐ на постройки и получай скины, рамки и сундуки.';
+      noteText = '🚜 Открыта Ферма! Трать звёзды ⭐ на постройки и получай скины, рамки и сундуки.';
       state.tips.garden = true; state.tutorialDone = true; saveState();
       gBtn.className = 'btn btn-green';
-    } else if (gardenCanBuild()) { noteText = '🏗️ Хватает звёзд на постройку в Саду!'; gBtn.className = 'btn btn-green'; }
+    } else if (gardenCanBuild()) { noteText = '🏗️ Хватает звёзд на постройку на Ферме!'; gBtn.className = 'btn btn-green'; }
     else if (r.firstClear && r.n % 5 === 0) noteText = '🎁 На карте открылся сундук!';
     note.classList.toggle('hidden', !noteText);
     note.textContent = noteText;
@@ -1761,13 +1791,20 @@
     }).join('');
     const deco = [[8, 90], [92, 88], [50, 95], [6, 70], [94, 72]].map(([x, y], k) => `<span class="g-deco" style="left:${x}%;top:${y}%">${th.deco[k % th.deco.length]}</span>`).join('');
     const stars = th.night ? Array.from({ length: 14 }, (_, k) => `<i class="g-star" style="left:${(k * 37) % 100}%;top:${(k * 23) % 45}%;animation-delay:${(k % 5) * .4}s"></i>`).join('') : '';
+    // Сцена фермы: небо, дальние холмы, вспаханное поле с бороздами, изгородь и тропинка
+    const fence = Array.from({ length: 13 }, (_, k) => `<rect x="${k * 8 + 1}" y="41" width="2.2" height="9" rx=".8" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>`).join('');
+    const furrows = [58, 64, 71, 79, 88].map((y, k) => `<path d="M-2 ${y} Q25 ${y - 5 - k} 50 ${y - 1} T102 ${y - 3}" fill="none" stroke="rgba(60,34,10,.32)" stroke-width="${1.1 + k * .25}"/>`).join('');
     const scene = `<div class="garden-scene${th.night ? ' night' : ''}" style="background:linear-gradient(180deg, ${th.sky[0]}, ${th.sky[1]})">
         ${stars}<span class="garden-sun">${th.sun}</span><span class="garden-cloud c1">☁️</span><span class="garden-cloud c2">☁️</span>
         <svg class="g-hills" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 52 Q18 36 36 48 T70 44 T100 46 V100 H0Z" fill="${th.far}"/>
-          <path d="M0 52 Q18 36 36 48 T70 44 T100 46" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>
-          <path d="M0 70 Q25 58 50 66 T100 64 V100 H0Z" fill="${th.near}"/>
-          <path d="M0 70 Q25 58 50 66 T100 64" fill="none" stroke="rgba(255,255,255,.3)" stroke-width=".8"/>
+          <path d="M0 40 Q18 26 36 36 T70 32 T100 36 V100 H0Z" fill="${th.far}"/>
+          <path d="M0 50 Q25 42 50 47 T100 45 V100 H0Z" fill="${th.near}"/>
+          <path d="M0 55 Q25 47 50 52 T100 50 V100 H0Z" fill="${th.night ? '#3a2a14' : '#a9713a'}" opacity=".92"/>
+          ${furrows}
+          <path d="M44 100 Q46 78 50 62 Q52 56 50 51 L54 51 Q57 58 56 64 Q55 80 60 100Z" fill="${th.night ? '#5a4a2c' : '#ecd39a'}" opacity=".9"/>
+          <rect x="0" y="43.2" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>
+          <rect x="0" y="46.6" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>
+          ${fence}
         </svg>${deco}${slots}
       </div>`;
     const tasks = area.items.map((it, i) => {

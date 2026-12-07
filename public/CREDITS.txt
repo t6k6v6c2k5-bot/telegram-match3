@@ -1,0 +1,10 @@
+Графика, звуки и шрифт Fruit Blitz
+
+Иконки (public/emo): Fluent Emoji 3D, (c) Microsoft Corporation, лицензия MIT.
+  https://github.com/microsoft/fluentui-emoji (сборка @lobehub/fluent-emoji-3d)
+Звуки (public/sfx), все CC0 (общественное достояние):
+  click, select, swap, nope, special, zap, goal, star — Kenney «Interface Sounds» (kenney.nl)
+  win, chest, build, booster — Kenney «Music Jingles» (opengameart.org/content/85-short-music-jingles)
+  coin — Kenney «Casino Audio» (opengameart.org/content/54-casino-sound-effects-cards-dice-chips)
+  pop, thud — «3 Pop Sounds» (opengameart.org/content/3-pop-sounds)
+Шрифт (public/fonts): Nunito, SIL Open Font License 1.1 (сборка @fontsource-variable/nunito).

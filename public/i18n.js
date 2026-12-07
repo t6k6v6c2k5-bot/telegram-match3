@@ -15,7 +15,7 @@
     yes: 'Да', no: 'Нет', buy: 'Купить', claim: 'Забрать', open: 'Открыть', wait: 'Подождать',
     level_word: 'Уровень', coins: 'Монеты', gems: 'Кристаллы', lives: 'Жизни', star: 'Звезда',
     // Нижняя навигация
-    nav_shop: 'Магазин', nav_garden: 'Сад', nav_home: 'Главная', nav_quests: 'Задания', nav_market: 'Маркет', nav_arena: 'Арена', nav_leaders: 'Рейтинг',
+    nav_shop: 'Магазин', nav_garden: 'Ферма', nav_home: 'Главная', nav_quests: 'Задания', nav_market: 'Маркет', nav_arena: 'Арена', nav_leaders: 'Рейтинг',
     // Главный экран
     home_play: '▶ ИГРАТЬ', home_map: 'Карта', home_map_sub: 'Все уровни', home_wheel: 'Колесо', home_daily: 'Бонус дня',
     home_gift: 'Подарок', home_collection: 'Коллекция', home_collection_sub: 'Предметы', home_leaders_sub: 'Топ игроков',
@@ -33,7 +33,7 @@
     shop_title: 'Магазин', shop_donate: 'Донат', shop_hits: 'Хиты', shop_boosters: 'Бустеры', shop_lives: 'Жизни',
     shop_chests: 'Сундуки', shop_skins: 'Скины', shop_profile: 'Профиль', shop_currency: 'Обмен',
     // Сад
-    garden_title: 'Волшебный Сад', garden_build: 'Построить',
+    garden_title: 'Ферма', garden_build: 'Построить',
     // Задания
     quests_title: 'Задания', quests_daily: 'Ежедневные', quests_login: 'Вход 7 дней', quests_ach: 'Достижения',
     // Арена
@@ -52,7 +52,7 @@
     play: 'Play', close: 'Close', cancel: 'Cancel', continue_: 'Continue', back: 'Back',
     yes: 'Yes', no: 'No', buy: 'Buy', claim: 'Claim', open: 'Open', wait: 'Wait',
     level_word: 'Level', coins: 'Coins', gems: 'Gems', lives: 'Lives', star: 'Star',
-    nav_shop: 'Shop', nav_garden: 'Garden', nav_home: 'Home', nav_quests: 'Quests', nav_market: 'Market', nav_arena: 'Arena', nav_leaders: 'Leaders',
+    nav_shop: 'Shop', nav_garden: 'Farm', nav_home: 'Home', nav_quests: 'Quests', nav_market: 'Market', nav_arena: 'Arena', nav_leaders: 'Leaders',
     home_play: '▶ PLAY', home_map: 'Map', home_map_sub: 'All levels', home_wheel: 'Wheel', home_daily: 'Daily bonus',
     home_gift: 'Gift', home_collection: 'Collection', home_collection_sub: 'Items', home_leaders_sub: 'Top players',
     settings_title: 'Settings', settings_sound: 'Sound', settings_vibro: 'Vibration', settings_notify: 'Telegram reminders',
@@ -64,7 +64,7 @@
     nolives_title: 'Out of lives', nolives_wait: 'Next life in', nolives_ad: '📺 Watch ad — +1 ❤️',
     shop_title: 'Shop', shop_donate: 'Donate', shop_hits: 'Hits', shop_boosters: 'Boosters', shop_lives: 'Lives',
     shop_chests: 'Chests', shop_skins: 'Skins', shop_profile: 'Profile', shop_currency: 'Exchange',
-    garden_title: 'Magic Garden', garden_build: 'Build',
+    garden_title: 'Farm', garden_build: 'Build',
     quests_title: 'Quests', quests_daily: 'Daily', quests_login: '7-Day Login', quests_ach: 'Achievements',
     arena_title: 'Arena', arena_daily: '🔥 Daily Challenge', arena_duels: '⚔️ Duels', arena_challenge: '⚔️ Challenge a friend',
     leaders_title: '🏆 Leaderboard',

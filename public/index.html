@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#1a102f" />
 <title>Fruit Blitz — Три в ряд</title>
 <link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="theme.css" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 </head>
@@ -102,7 +103,7 @@
 
         <button class="teaser garden-teaser" id="gardenTeaser">
           <span class="teaser-ico" id="gardenTeaserIco">🌱</span>
-          <span class="teaser-text"><b id="gardenTeaserTitle">Сад</b><small id="gardenTeaserSub">Стройте за звёзды</small>
+          <span class="teaser-text"><b id="gardenTeaserTitle">Ферма</b><small id="gardenTeaserSub">Стройте за звёзды</small>
             <span class="progress small"><span class="progress-fill" id="gardenTeaserFill"></span></span></span>
           <span class="teaser-cta">Строить ›</span>
         </button>
@@ -157,7 +158,7 @@
 
     <!-- ============ САД ============ -->
     <section id="screenGarden" class="screen">
-      <div class="screen-head"><h2 data-i18n="garden_title">🌳 Волшебный Сад</h2><span class="chip">⭐ <b id="gardenStars">0</b></span></div>
+      <div class="screen-head"><h2 data-i18n="garden_title">Ферма</h2><span class="chip">⭐ <b id="gardenStars">0</b></span></div>
       <div class="screen-scroll" id="gardenBody"></div>
     </section>
 
@@ -195,7 +196,7 @@
   <!-- ============ НИЖНЯЯ НАВИГАЦИЯ ============ -->
   <nav id="bottomNav" class="bottom-nav">
     <button class="nav-btn" data-nav="screenShop"><span>🛍</span><small data-i18n="nav_shop">Магазин</small><i class="dot hidden" id="dotShop"></i></button>
-    <button class="nav-btn" data-nav="screenGarden"><span>🌳</span><small data-i18n="nav_garden">Сад</small><i class="dot hidden" id="dotGarden"></i></button>
+    <button class="nav-btn" data-nav="screenGarden"><span>🚜</span><small data-i18n="nav_garden">Ферма</small><i class="dot hidden" id="dotGarden"></i></button>
     <button class="nav-btn nav-home active" data-nav="screenHome"><span>🏠</span><small data-i18n="nav_home">Главная</small></button>
     <button class="nav-btn" data-nav="screenQuests"><span>📋</span><small data-i18n="nav_quests">Задания</small><i class="dot hidden" id="dotQuests"></i></button>
     <button class="nav-btn" data-nav="screenMarket"><span>💹</span><small data-i18n="nav_market">Маркет</small><i class="dot hidden" id="dotMarket"></i></button>
@@ -242,7 +243,7 @@
       <div class="result-note hidden" id="resultNote"></div>
       <button class="btn btn-primary btn-big" id="btnNext" data-i18n="result_next">Дальше ▶</button>
       <div class="btn-row">
-        <button class="btn btn-ghost" id="btnResultGarden">🌳 Сад</button>
+        <button class="btn btn-ghost" id="btnResultGarden">🚜 Ферма</button>
         <button class="btn btn-ghost" id="btnResultRetry" data-i18n="result_replay">↻ Ещё раз</button>
         <button class="btn btn-ghost" id="btnResultShare">📤</button>
       </div>
@@ -484,6 +485,8 @@
     <p class="splash-status" id="splashStatus">Загрузка...</p>
   </div>
 </div>
+<script src="emo/map.js"></script>
+<script src="emoji.js"></script>
 <script src="i18n.js"></script>
 <script src="items.js"></script>
 <script src="engine.js"></script>
