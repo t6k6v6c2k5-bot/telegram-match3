@@ -277,10 +277,14 @@ module.exports = function attachEconomy(ctx) {
     saveEco();
     res.json({ success: true, uid: it.uid });
   });
-  // Повторный розыгрыш предмета за рекламу (лимит проверяет /api/ads/claim, kind='reroll') —
+  // Повторный розыгрыш предмета за рекламу (билет и лимит — /api/ads/claim, kind='reroll') —
   // отдельный честный бросок, несколько выгоднее обычного, но без гарантии (реклама — не гарантия редкости).
   app.post('/api/eco/reroll-drop', requireUser, (req, res) => {
     const p = ecoPlayer(req.user.id, req.user);
+    // Один бросок — один просмотр: билет выдаёт /api/ads/claim (kind='reroll') в пределах суточного лимита
+    if (!(p.rerollTickets > 0)) return fail(res, 429, 'Сначала посмотрите рекламу');
+    p.rerollTickets--;
+    saveDB();
     const rarity = Items.rollRarity(rnd, 1.5);
     if (rarity < 0) { return res.json({ success: true, drop: null }); }
     const pool = Items.dropPool(rarity);

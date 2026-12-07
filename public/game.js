@@ -76,7 +76,6 @@
     // июль 2026): не просим fullscreen на десктопных платформах, чтобы не провоцировать тот же баг.
     try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && tg.requestFullscreen && !['android', 'tdesktop', 'macos', 'web', 'weba'].includes(tg.platform)) tg.requestFullscreen(); } catch (e) { /* noop */ }
     try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* noop */ }
-    try { if (tg.enableClosingConfirmation) tg.enableClosingConfirmation(); } catch (e) { /* noop */ }
     try { if (tg.setHeaderColor) tg.setHeaderColor('#1a102f'); if (tg.setBackgroundColor) tg.setBackgroundColor('#1a102f'); if (tg.setBottomBarColor) tg.setBottomBarColor('#1a102f'); } catch (e) { /* noop */ }
     applySafeArea();
     ['safeAreaChanged', 'contentSafeAreaChanged', 'viewportChanged', 'fullscreenChanged'].forEach((ev) => { try { tg.onEvent(ev, applySafeArea); } catch (e) { /* noop */ } });
@@ -447,6 +446,8 @@
     SCREENS.forEach((s) => $(s).classList.toggle('active', s === id));
     currentScreen = id;
     const inGame = id === 'screenGame';
+    // Telegram спрашивает «точно закрыть?» только посреди уровня, а не на каждом экране
+    try { if (tg) { if (inGame && tg.enableClosingConfirmation) tg.enableClosingConfirmation(); else if (!inGame && tg.disableClosingConfirmation) tg.disableClosingConfirmation(); } } catch (e) { /* noop */ }
     $('topHud').classList.toggle('hidden', inGame);
     $('bottomNav').classList.toggle('hidden', inGame || id === 'screenMap');
     $('adminFab').classList.toggle('hidden', !(isAdmin && id === 'screenHome'));
@@ -839,29 +840,52 @@
      СЮЖЕТНАЯ КАМПАНИЯ: диалоги героев и боссы глав
      ============================================================ */
   const isBossLevel = (n) => n % 10 === 0 && n <= RIFT_THRESHOLD;
+  const campaignRegion = (chIdx) => (window.FBCampaign ? window.FBCampaign.region(chIdx, window.I18N.getLocale()) : null);
+  // Диалоги идут строго по очереди: общий #modalStory один, поэтому второй вызов ждёт закрытия первого.
+  // Флаг «показано» ставится при закрытии — прерванный диалог покажется ещё раз, а не пропадёт.
+  const storyQueue = [];
+  let storyBusy = false;
+  let pendingOutro = null; // глава, чей финальный диалог ждёт закрытия экрана результата
   function showStory(chIdx, kind, onDone) {
-    const C = window.FBCampaign;
     const key = 'story_' + kind + '_' + chIdx;
-    if (!C || state.tips[key] || chIdx > 6) { if (onDone) onDone(); return; }
-    state.tips[key] = true; saveState();
-    const rg = C.region(chIdx), ch = E.chapterOf(chIdx * 10 + 1);
+    if (!window.FBCampaign || state.tips[key] || chIdx > 6) { if (onDone) onDone(); return; }
+    if (storyBusy) { storyQueue.push([chIdx, kind, onDone]); return; }
+    storyBusy = true;
+    const rg = campaignRegion(chIdx), ch = E.chapterOf(chIdx * 10 + 1);
     const lines = (kind === 'intro' ? rg.intro : rg.outro).slice();
     let i = 0;
     $('storyHero').textContent = kind === 'intro' ? rg.hero : rg.boss;
     $('storyName').textContent = kind === 'intro' ? rg.heroName : rg.bossName;
-    $('storyChapter').textContent = `${ch.emoji} Глава ${ch.number} · ${ch.name}`;
+    $('storyChapter').textContent = `${ch.emoji} ${T('story_chapter')} ${ch.number} · ${ch.name}`;
+    $('btnStorySkip').textContent = T('story_skip');
     const render = () => {
       $('storyText').textContent = lines[i];
       $('storyDots').innerHTML = lines.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
-      $('btnStoryNext').textContent = i === lines.length - 1 ? 'Вперёд!' : 'Дальше ▶';
+      $('btnStoryNext').textContent = i === lines.length - 1 ? T('story_go') : T('story_next');
+    };
+    const finish = () => {
+      state.tips[key] = true; saveState();
+      closeModal('modalStory');
+      storyBusy = false;
+      if (onDone) onDone();
+      const next = storyQueue.shift();
+      if (next) showStory(next[0], next[1], next[2]);
     };
     $('btnStoryNext').onclick = () => {
       Sound.click(); haptic('light');
       if (i < lines.length - 1) { i++; render(); return; }
-      closeModal('modalStory'); if (onDone) onDone();
+      finish();
     };
+    $('btnStorySkip').onclick = () => { Sound.click(); finish(); };
     render();
     openModal('modalStory');
+  }
+  // Финальный диалог босса показываем после экрана результата, а не поверх звёзд и наград
+  function afterResult(fn) {
+    closeModal('modalResult');
+    const ch = pendingOutro;
+    pendingOutro = null;
+    if (ch != null) showStory(ch, 'outro', fn); else fn();
   }
 
   let introLevel = 1;
@@ -874,18 +898,23 @@
     const preview = E.createBoard(cfg, { seed: 7 });
     $('introBadge').textContent = n > RIFT_THRESHOLD ? '🌌' : n;
     $('introTitle').textContent = n > RIFT_THRESHOLD ? '🌌 Глубина ' + (n - RIFT_THRESHOLD) : 'Уровень ' + n + (cfg.hard ? ' 🔥' : '');
-    $('introSub').textContent = n > RIFT_THRESHOLD ? 'Изнанка · чем глубже, тем страннее' : (isBossLevel(n) && window.FBCampaign ? `${window.FBCampaign.region(ch.index).boss} Босс: ${window.FBCampaign.region(ch.index).bossName}` : `${ch.emoji} Глава ${ch.number} · ${ch.name}${cfg.hard ? ' · сложный' : ''}`);
+    const rg = n <= RIFT_THRESHOLD && isBossLevel(n) && ch.index <= 6 ? campaignRegion(ch.index) : null;
+    $('introSub').textContent = n > RIFT_THRESHOLD ? 'Изнанка · чем глубже, тем страннее' : (rg ? `${rg.boss} ${T('story_boss')}: ${rg.bossName}` : `${ch.emoji} Глава ${ch.number} · ${ch.name}${cfg.hard ? ' · сложный' : ''}`);
     $('introGoals').innerHTML = preview.goals.map((g) => `<div class="goal-chip"><span class="g-ico">${goalIcon(g)}</span>${g.type === 'score' ? fmt(g.target) : g.target}</div>`).join('');
     const nm = cfg.newMechanic && MECHANIC_INFO[cfg.newMechanic];
-    $('introNew').classList.toggle('hidden', !nm);
+    $('introNew').classList.toggle('hidden', !nm && !rg);
+    $('introNew').classList.toggle('story-boss', !nm && !!rg);
     if (nm) $('introNew').innerHTML = '🆕 ' + nm;
+    else if (rg) $('introNew').textContent = rg.boss + ' ' + rg.bossIntro;
     const th = E.starThresholds(preview.par);
     const best = state.levelStars[n] || 0;
     $('introStars').innerHTML = `Ходов без ограничений! ⭐⭐⭐ — до ${th.three} ходов · ⭐⭐ — до ${th.two}` + (best ? `<br>Ваш рекорд: ${'⭐'.repeat(best)}` : '');
     renderPreBoosters();
     renderStuckOffer(n);
     openModal('modalIntro');
-    if ((n - 1) % 10 === 0 && n <= RIFT_THRESHOLD) showStory(ch.index, 'intro');
+    // Вступление главы — при первом заходе на новый (ещё не пройденный) уровень главы.
+    // В первой главе ждём конца обучения, чтобы Гоша не спорил с подсказками Клубнички.
+    if (n <= RIFT_THRESHOLD && n >= state.unlockedLevel && (ch.index > 0 || state.tutorialDone)) showStory(ch.index, 'intro');
   }
   const STUCK_OFFERS = ['hammer', 'shuffle'];
   function renderStuckOffer(n) {
@@ -1608,7 +1637,7 @@
     track('lvl_win', { n, moves: st.moves, ms: Date.now() - (board.t0 || Date.now()), stars });
     lastResult = { n, stars, coins, gained, firstClear, moves: st.moves, par: st.par, score: st.score, xp };
     showResult(lastResult);
-    if (firstClear && isBossLevel(n)) setTimeout(() => showStory(E.chapterOf(n).index, 'outro'), 1800);
+    if (firstClear && isBossLevel(n)) pendingOutro = E.chapterOf(n).index;
     if (crossingRift) setTimeout(openRiftPortal, 1400);
     if (MK() && board.run) MK().finishRun(board.run);
     board.run = null;
@@ -1642,15 +1671,14 @@
       setTimeout(() => { $('rs' + i).classList.add('on'); Sound.star(i - 1); haptic('heavy'); const rc = $('rs' + i).getBoundingClientRect(); burstConfetti(rc.left + rc.width / 2, rc.top + rc.height / 2, 18); }, 300 + i * 320);
     }
   }
-  $('btnNext').addEventListener('click', () => {
-    closeModal('modalResult');
+  $('btnNext').addEventListener('click', () => afterResult(() => {
     const next = (lastResult ? lastResult.n : state.unlockedLevel - 1) + 1;
     board.st = null;
     showScreen('screenMap');
     openIntro(Math.min(next, state.unlockedLevel));
-  });
-  $('btnResultGarden').addEventListener('click', () => { closeModal('modalResult'); board.st = null; showScreen('screenGarden'); });
-  $('btnResultRetry').addEventListener('click', () => { closeModal('modalResult'); const n = lastResult ? lastResult.n : board.level; board.st = null; showScreen('screenMap'); openIntro(n); });
+  }));
+  $('btnResultGarden').addEventListener('click', () => afterResult(() => { board.st = null; showScreen('screenGarden'); }));
+  $('btnResultRetry').addEventListener('click', () => afterResult(() => { const n = lastResult ? lastResult.n : board.level; board.st = null; showScreen('screenMap'); openIntro(n); }));
   $('btnResultShare').addEventListener('click', () => shareLevel(lastResult));
   $('btnDoubleReward').addEventListener('click', () => {
     if (!lastResult || lastResult.doubled) return;
@@ -3489,7 +3517,7 @@
     try {
       tg.BackButton.onClick(() => {
         const open = qsa('.overlay').filter((o) => !o.classList.contains('hidden'));
-        if (open.length) { const top = open[open.length - 1]; if (top.id !== 'modalResult' && top.id !== 'modalReward') closeModal(top.id); if (top.id === 'modalPause') { paused = false; scheduleHint(); } return; }
+        if (open.length) { const top = open[open.length - 1]; if (top.id === 'modalStory') { $('btnStorySkip').click(); return; } if (top.id !== 'modalResult' && top.id !== 'modalReward') closeModal(top.id); if (top.id === 'modalPause') { paused = false; scheduleHint(); } return; }
         if (currentScreen === 'screenGame') openPause();
         else showScreen('screenHome');
       });

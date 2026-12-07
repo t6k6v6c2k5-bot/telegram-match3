@@ -41,6 +41,8 @@
     // Рейтинг
     leaders_title: '🏆 Рейтинг',
     // Тосты/общие сообщения
+    // Кампания
+    story_next: 'Дальше ▶', story_go: 'Вперёд!', story_skip: 'Пропустить', story_chapter: 'Глава', story_boss: 'Босс',
     toast_not_enough_coins: 'Не хватает монет', toast_not_enough_gems: 'Не хватает кристаллов', toast_telegram_only: 'Доступно внутри Telegram',
   };
 
@@ -66,6 +68,7 @@
     quests_title: 'Quests', quests_daily: 'Daily', quests_login: '7-Day Login', quests_ach: 'Achievements',
     arena_title: 'Arena', arena_daily: '🔥 Daily Challenge', arena_duels: '⚔️ Duels', arena_challenge: '⚔️ Challenge a friend',
     leaders_title: '🏆 Leaderboard',
+    story_next: 'Next ▶', story_go: "Let's go!", story_skip: 'Skip', story_chapter: 'Chapter', story_boss: 'Boss',
     toast_not_enough_coins: 'Not enough coins', toast_not_enough_gems: 'Not enough gems', toast_telegram_only: 'Available inside Telegram',
   };
 

@@ -122,7 +122,30 @@ function normalizePlayer(p) {
   return p;
 }
 
-const players = loadJSON(DB_FILE, {});
+/** База игроков: повреждённый файл не затираем пустой базой — откладываем его в сторону
+    и поднимаемся с последней исправной резервной копии. */
+function loadPlayersDB() {
+  ensureDirs();
+  if (!fs.existsSync(DB_FILE)) return {};
+  const parse = (file) => {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('не объект');
+    return data;
+  };
+  try { return parse(DB_FILE); } catch (e) {
+    console.error('⛔ players.json повреждён:', e.message);
+    const aside = path.join(DATA_DIR, `players.corrupt-${Date.now()}.json`);
+    try { fs.renameSync(DB_FILE, aside); console.error('   Повреждённый файл сохранён как', aside); } catch (e2) { console.error('   Не удалось отложить файл:', e2.message); }
+    let backups = [];
+    try { backups = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith('players_')).sort().reverse(); } catch (e2) { /* нет папки */ }
+    for (const f of backups) {
+      try { const data = parse(path.join(BACKUP_DIR, f)); console.error(`   Восстановлено из резервной копии ${f}: игроков ${Object.keys(data).length}`); return data; } catch (e2) { /* следующая */ }
+    }
+    console.error('   Исправных резервных копий нет — старт с пустой базой (повреждённый файл не удалён).');
+    return {};
+  }
+}
+const players = loadPlayersDB();
 Object.keys(players).forEach((id) => normalizePlayer(players[id]));
 const settings = Object.assign({ maintenanceMode: false, doubleRewards: false, globalGift: null }, loadJSON(SETTINGS_FILE, {}));
 
@@ -148,6 +171,7 @@ function publicSettings() {
 /* ============================================================
    2. ПРОВЕРКА ПОДПИСИ TELEGRAM initData
    ============================================================ */
+const INIT_DATA_TTL_SEC = 48 * 3600;
 function verifyInitData(initData) {
   if (!initData || !BOT_TOKEN) return null;
   try {
@@ -160,7 +184,11 @@ function verifyInitData(initData) {
     pairs.sort();
     const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
     const calc = crypto.createHmac('sha256', secret).update(pairs.join('\n')).digest('hex');
-    if (calc !== hash) return null;
+    const a = Buffer.from(calc, 'hex'), b = Buffer.from(hash, 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    // Подпись живёт ограниченное время: перехваченный initData нельзя использовать вечно
+    const authDate = Number(params.get('auth_date')) || 0;
+    if (!authDate || Date.now() / 1000 - authDate > INIT_DATA_TTL_SEC) return null;
     const user = params.get('user') ? JSON.parse(params.get('user')) : null;
     return user && user.id ? user : null;
   } catch (e) { return null; }
@@ -382,6 +410,7 @@ app.post('/api/ads/claim', requireUser, (req, res) => {
   const used = p.adsClaims.n[kind] || 0;
   if (used >= AD_DAILY_LIMITS[kind]) return res.status(429).json({ success: false, error: 'На сегодня лимит исчерпан — приходите завтра' });
   p.adsClaims.n[kind] = used + 1;
+  if (kind === 'reroll') p.rerollTickets = Math.min(AD_DAILY_LIMITS.reroll, (p.rerollTickets || 0) + 1); // гасится в /api/eco/reroll-drop
   // Пожизненный счётчик просмотров — за 15 выдаём статусную «Ауру Новичка» (один раз).
   p.adsTotal = (p.adsTotal || 0) + 1;
   let auraGranted = false;

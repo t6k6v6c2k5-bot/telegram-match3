@@ -1008,3 +1008,7 @@ body.rift .home-tile, body.rift .chapter-card, body.rift .card { border-color: r
 .story-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); }
 .story-dots i.on { background: var(--gold); }
 .story-boss { color: #ff6b6b; }
+.story-skip { display: block; margin: 10px auto 0; padding: 10px 18px; min-height: 44px; background: none; color: var(--muted); font-size: 13px; font-weight: 800; }
+.intro-new.story-boss { color: #ffd0d0; border-color: rgba(255,107,107,.5); background: rgba(255,107,107,.14); }
+/* Крестик модалки: видимый размер прежний, зона нажатия 44px */
+.modal-x::after { content: ''; position: absolute; inset: -5px; }

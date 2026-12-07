@@ -106,7 +106,111 @@
     }
   ];
 
-  function region(chapterIndex) { return REGIONS[chapterIndex % REGIONS.length]; }
+  // Переводы: поля, которых нет в локали, берутся из русского варианта
+  const EN = [
+   {
+    "heroName": "Farmer Gosha",
+    "bossName": "Rot the Worm",
+    "intro": [
+     "Hello, traveller! I'm Gosha, keeper of Strawberry Valley.",
+     "The Golden Nectar has vanished from the Royal Garden — the one that brings every fruit to life.",
+     "Its trail runs across the whole land. Will you help me find it?"
+    ],
+    "bossIntro": "Rot the Worm is gnawing at our valley! Collect the fruit before he spoils it.",
+    "outro": [
+     "You beat Rot the Worm! The valley is in bloom again.",
+     "He dropped a map: the Nectar's trail leads to Citrus Island."
+    ]
+   },
+   {
+    "heroName": "Orangina the Mermaid",
+    "bossName": "Sour Crab",
+    "intro": [
+     "Welcome to Citrus Island! Everything here is sweet and sour.",
+     "Sour Crab stole a shard of the Nectar and dug in by the shore.",
+     "Free our fruit and the shard is yours."
+    ],
+    "bossIntro": "Sour Crab is holding the shard tight. Smash his shell of crates!",
+    "outro": [
+     "The shard is yours! It is warm and smells of tangerine.",
+     "They say there is a second shard in the Grape Hills…"
+    ]
+   },
+   {
+    "heroName": "The Wise Winemaker",
+    "bossName": "King of Bats",
+    "intro": [
+     "The hills have not seen guests for a long time. Glad you came.",
+     "The vine withered when the King of Bats moved into the cave.",
+     "They say he guards a shard of the Nectar."
+    ],
+    "bossIntro": "The King of Bats hides in the dark. Don't let him throw you off!",
+    "outro": [
+     "The vine is green again! You saved the harvest.",
+     "Two shards found. The third is in the jungle of Tropical Paradise."
+    ]
+   },
+   {
+    "heroName": "Kesha the Parrot",
+    "bossName": "Thieving Monkey",
+    "intro": [
+     "Squawk! A guest in the Tropics! I'm Kesha, your jungle guide.",
+     "The Thieving Monkey took everything: bananas, pineapples and your shard.",
+     "We'll have to catch her!"
+    ],
+    "bossIntro": "The Monkey leaps from vine to vine. Watch every move!",
+    "outro": [
+     "The thief gave up and returned the loot.",
+     "Squawk! The next shard is among the berries. To Berry Forest, quick!"
+    ]
+   },
+   {
+    "heroName": "Lingon the Fox",
+    "bossName": "Frost Wolf",
+    "intro": [
+     "It got cold in Berry Forest — look, frost everywhere.",
+     "Frost Wolf froze the whole forest and holds a shard in his paws.",
+     "Melt the ice and the forest will come alive."
+    ],
+    "bossIntro": "Frost Wolf bound the forest in ice. Break it, cell by cell!",
+    "outro": [
+     "The ice is melting, the berries are red again! The forest is ours.",
+     "One shard left — in the Sweet Kingdom."
+    ]
+   },
+   {
+    "heroName": "Princess Marmalade",
+    "bossName": "Caramel Dragon",
+    "intro": [
+     "Welcome to the Sweet Kingdom! Help yourself.",
+     "But be careful: the Caramel Dragon woke up and lets no one into the palace.",
+     "The last shard is hidden in his treasury."
+    ],
+    "bossIntro": "The Dragon breathes sugar dust. The sweetest and trickiest fight!",
+    "outro": [
+     "The Dragon is defeated, the palace is open!",
+     "Three shards shine together, but one beam points to the sky. We need a rocket!"
+    ]
+   },
+   {
+    "heroName": "Astronaut Fruit",
+    "bossName": "Black Hole",
+    "intro": [
+     "Come in! This is Space Blitz, the final frontier.",
+     "The Black Hole is pulling in the fruit and the Nectar itself.",
+     "Defeat it and the Royal Garden is saved for good!"
+    ],
+    "bossIntro": "The Black Hole pulls everything in. Hold on, the final fight!",
+    "outro": [
+     "The Black Hole collapsed, the Golden Nectar is back in the Garden!",
+     "You are a true Keeper of Fruit. But they say this is not the end…"
+    ]
+   }
+  ];
+  function region(chapterIndex, lang) {
+    const i = chapterIndex % REGIONS.length;
+    return lang === 'en' ? Object.assign({}, REGIONS[i], EN[i]) : REGIONS[i];
+  }
 
   root.FBCampaign = { REGIONS, region };
 }(typeof self !== 'undefined' ? self : this));

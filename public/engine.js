@@ -678,16 +678,18 @@
     const S = st.size;
     const want = new Set();
     let needIce = false, needBox = false, needIng = false;
+    let iceLeft = 0;
     for (const g of st.goals) {
       if (g.count >= g.target) continue;
       if (g.type === 'collect') want.add(g.t);
-      if (g.type === 'ice') needIce = true;
+      if (g.type === 'ice') { needIce = true; iceLeft = g.target - g.count; }
       if (g.type === 'box') needBox = true;
       if (g.type === 'ingredient') needIng = true;
     }
     const ingRow = new Array(S).fill(-1);
     if (needIng) for (let c = 0; c < S; c++) for (let r = S - 1; r >= 0; r--) { const t = st.tiles[r][c]; if (t && t.t === 'ING') { ingRow[c] = r; break; } }
-    return { want, needIce, needBox, needIng, ingRow };
+    // Когда льда осталось совсем мало, подсказка должна вести именно к нему, а не к «самому большому» ходу
+    return { want, needIce, needBox, needIng, ingRow, iceW: needIce && iceLeft <= 3 ? 12 : 3 };
   }
   function evalCells(st, cells, ctx) {
     let v = 0;
@@ -697,7 +699,7 @@
       v += 1;
       const t = st.tiles[r][c];
       if (t && ctx.want.has(t.t)) v += 2;
-      if (ctx.needIce && st.ice[r][c] > 0) v += 3;
+      if (ctx.needIce && st.ice[r][c] > 0) v += ctx.iceW;
       if (ctx.needIng && ctx.ingRow[c] >= 0 && r > ctx.ingRow[c]) v += 4;
       if (ctx.needBox) {
         if (st.box[r][c] > 0 && !boxSeen.has(k)) { boxSeen.add(k); v += 4; }
