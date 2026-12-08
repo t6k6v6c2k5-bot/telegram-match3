@@ -2977,6 +2977,8 @@
   function drawShareCard(o, W, H) {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
+    const fillText = c.fillText.bind(c);
+    c.fillText = (t, ...rest) => fillText(window.FBTr ? window.FBTr(t) : t, ...rest); // картинка переводится тем же словарём
     const bg = c.createLinearGradient(0, 0, W * 0.4, H);
     bg.addColorStop(0, '#49a8f2'); bg.addColorStop(0.5, '#2f86e4'); bg.addColorStop(1, '#1b5fc2');
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
@@ -3141,9 +3143,9 @@
   $('setLang').addEventListener('click', () => {
     const locs = window.I18N.LOCALES, cur = locs.indexOf(window.I18N.getLocale());
     window.I18N.setLocale(locs[(cur + 1) % locs.length]);
-    applyStaticI18n(); renderSettings();
-    if (currentScreen === 'screenHome') renderHome(); else if (currentScreen === 'screenShop') renderShop();
-    Sound.select();
+    // язык меняет весь интерфейс, включая уже нарисованные экраны, — проще и надёжнее открыть игру заново
+    saveNow(); Sound.select();
+    location.reload();
   });
   $('setSound').addEventListener('click', () => { state.sound = !state.sound; saveState(); renderSettings(); if (state.sound) Sound.click(); });
   $('setVibro').addEventListener('click', () => { state.vibration = !state.vibration; saveState(); renderSettings(); haptic('medium'); });
