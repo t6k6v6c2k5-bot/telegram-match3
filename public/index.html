@@ -37,11 +37,11 @@
             <span id="homeTitle" class="profile-title">Новичок</span>
           </div>
           <div class="profile-stats">
-            <span class="chip">🚩 <b id="homeLevel">1</b></span>
-            <span class="chip">⭐ <b id="homeStars">0</b></span>
+            <span class="chip" title="Уровень">🚩 <b id="homeLevel">1</b></span>
+            <span class="chip" title="Всего звёзд за уровни">🌟 <b id="homeStars">0</b></span>
           </div>
         </div>
-        <button class="feed-strip hidden" id="feedStrip"><span class="live-dot"></span><span class="feed-text" id="feedText"></span><span class="teaser-cta">›</span></button>
+        <button class="feed-strip hidden" id="feedStrip"><span class="live-dot"></span><span class="feed-text" id="feedText"></span><span class="teaser-cta">Открыть ›</span></button>
 
         <button class="boss-banner hidden" id="bossBanner">
           <div class="boss-head"><b id="bossName">Мировой Босс</b><span class="boss-timer" id="bossTimer">⏳</span></div>
@@ -69,7 +69,7 @@
 
         <button class="play-btn" id="btnHomePlay">
           <span class="play-shine"></span>
-          <span class="play-top" data-i18n="home_play">▶ ИГРАТЬ</span>
+          <span class="play-top" data-i18n="home_play">ИГРАТЬ</span>
           <span class="play-sub" id="homePlayLevel">Уровень 1</span>
         </button>
 
@@ -215,9 +215,9 @@
       <div class="intro-new hidden" id="introNew"></div>
       <div class="intro-stars" id="introStars"></div>
       <div class="stuck-offer hidden" id="stuckOffer"></div>
-      <p class="section-label">Стартовые бустеры</p>
-      <div class="pre-boosters" id="preBoosters"></div>
-      <button class="btn btn-primary btn-big" id="btnIntroPlay">▶ Играть</button>
+      <div id="preBoostersBlock"><p class="section-label">Стартовые бустеры</p>
+      <div class="pre-boosters" id="preBoosters"></div></div>
+      <button class="btn btn-primary btn-big" id="btnIntroPlay">Играть</button>
     </div>
   </div>
 
@@ -228,7 +228,7 @@
       <p class="story-chapter" id="storyChapter"></p>
       <p class="story-text" id="storyText"></p>
       <div class="story-dots" id="storyDots"></div>
-      <button class="btn btn-primary btn-big" id="btnStoryNext">Дальше ▶</button>
+      <button class="btn btn-primary btn-big" id="btnStoryNext">Дальше</button>
       <button class="story-skip" id="btnStorySkip">Пропустить</button>
     </div>
   </div>
@@ -236,16 +236,16 @@
   <div id="modalResult" class="overlay hidden">
     <div class="card result-card">
       <div class="result-ribbon">УРОВЕНЬ ПРОЙДЕН!</div>
-      <div class="result-stars"><span class="rs" id="rs1">★</span><span class="rs rs-mid" id="rs2">★</span><span class="rs" id="rs3">★</span></div>
+      <div class="result-stars"><span class="rs" id="rs1"></span><span class="rs rs-mid" id="rs2"></span><span class="rs" id="rs3"></span></div>
       <p class="muted" id="resultMoves">Ходов: 0</p>
       <div class="result-rewards" id="resultRewards"></div>
-      <button class="btn btn-green hidden" id="btnDoubleReward">📺 Удвоить награду</button>
       <div class="result-note hidden" id="resultNote"></div>
-      <button class="btn btn-primary btn-big" id="btnNext" data-i18n="result_next">Дальше ▶</button>
-      <div class="btn-row">
+      <button class="btn btn-primary btn-big" id="btnNext" data-i18n="result_next">Дальше</button>
+      <button class="btn btn-outline hidden" id="btnDoubleReward">📺 Удвоить</button>
+      <div class="btn-row result-row">
         <button class="btn btn-ghost" id="btnResultGarden">🚜 Ферма</button>
-        <button class="btn btn-ghost" id="btnResultRetry" data-i18n="result_replay">↻ Ещё раз</button>
-        <button class="btn btn-ghost" id="btnResultShare">📤</button>
+        <button class="btn btn-ghost" id="btnResultRetry" data-i18n="result_replay">Ещё раз</button>
+        <button class="btn btn-ghost" id="btnResultShare">Поделиться</button>
       </div>
     </div>
   </div>
@@ -312,13 +312,13 @@
   <div id="modalNoLives" class="overlay hidden">
     <div class="card">
       <button class="modal-x" data-close="modalNoLives">✕</button>
-      <div class="big-emoji">💔</div>
-      <h2 data-i18n="nolives_title">Жизни закончились</h2>
+      <div class="big-emoji" id="noLivesEmoji">💔</div>
+      <h2 id="noLivesTitle" data-i18n="nolives_title">Жизни закончились</h2>
       <p class="muted" id="noLivesTimer">Следующая жизнь скоро</p>
       <button class="btn btn-primary" id="btnRefillGems">Восполнить за 6 💎</button>
       <button class="btn btn-gold" id="btnRefillCoins">Восполнить за 250 💵</button>
       <button class="btn btn-green hidden" id="btnAdLife" data-i18n="nolives_ad">📺 Смотреть рекламу — +1 ❤️</button>
-      <button class="btn btn-ghost" data-close="modalNoLives" data-i18n="wait">Подождать</button>
+      <button class="btn btn-ghost" id="btnNoLivesWait" data-close="modalNoLives" data-i18n="wait">Подождать</button>
     </div>
   </div>
 

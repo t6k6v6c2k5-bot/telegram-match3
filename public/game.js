@@ -76,7 +76,7 @@
     // июль 2026): не просим fullscreen на десктопных платформах, чтобы не провоцировать тот же баг.
     try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && tg.requestFullscreen && !['android', 'tdesktop', 'macos', 'web', 'weba'].includes(tg.platform)) tg.requestFullscreen(); } catch (e) { /* noop */ }
     try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* noop */ }
-    try { if (tg.setHeaderColor) tg.setHeaderColor('#1a102f'); if (tg.setBackgroundColor) tg.setBackgroundColor('#1a102f'); if (tg.setBottomBarColor) tg.setBottomBarColor('#1a102f'); } catch (e) { /* noop */ }
+    try { if (tg.setHeaderColor) tg.setHeaderColor('#49a8f2'); if (tg.setBackgroundColor) tg.setBackgroundColor('#1b5fc2'); if (tg.setBottomBarColor) tg.setBottomBarColor('#123f8c'); } catch (e) { /* noop */ }
     applySafeArea();
     ['safeAreaChanged', 'contentSafeAreaChanged', 'viewportChanged', 'fullscreenChanged'].forEach((ev) => { try { tg.onEvent(ev, applySafeArea); } catch (e) { /* noop */ } });
   }
@@ -659,7 +659,7 @@
     let timer = '';
     if (inf && !state.infiniteLives) timer = mmss(state.infiniteUntil - Date.now());
     else if (!inf && state.lives >= MAX_LIVES) timer = 'Полные';
-    else if (!inf && state.nextLifeAt) timer = '+1 через ' + mmss(state.nextLifeAt - Date.now());
+    else if (!inf && state.nextLifeAt) timer = mmss(state.nextLifeAt - Date.now());
     $('livesTimer').textContent = timer;
   }
   const wheelReady = () => Date.now() - (state.wheelLast || 0) >= 24 * 3600 * 1000;
@@ -681,10 +681,10 @@
     return q || loginReady() || ACHIEVEMENTS.some((a) => achTierReady(a)) || (typeof state !== 'undefined' && !state.channelClaimed && state.unlockedLevel >= 2);
   }
   function updateBadges() {
-    $('dotWheel').classList.toggle('hidden', !wheelReady());
-    $('dotDaily').classList.toggle('hidden', !loginReady());
-    $('dotGift').classList.toggle('hidden', !giftReady());
-    $('dotShop').classList.toggle('hidden', !giftReady());
+    // на плитках готовность показывает золотая подпись, а не ещё одна точка
+    ['dotWheel', 'dotDaily', 'dotGift'].forEach((id) => $(id).classList.add('hidden'));
+    $('tileWheel').classList.toggle('ready', wheelReady()); $('tileDaily').classList.toggle('ready', loginReady()); $('tileGift').classList.toggle('ready', giftReady());
+    $('dotShop').classList.add('hidden');
     $('dotGarden').classList.toggle('hidden', !gardenCanBuild());
     $('dotQuests').classList.toggle('hidden', !questsClaimable());
   }
@@ -700,6 +700,7 @@
     $('homeName').textContent = displayName + ((MK() && MK().myBadge()) ? ' ' + MK().myBadge() : '');
     const t = TITLES[state.equippedTitle] || TITLES.novice;
     $('homeTitle').textContent = t.icon + ' ' + t.name;
+    document.body.classList.toggle('newbie', state.unlockedLevel < 4);
     $('homeLevel').textContent = state.unlockedLevel;
     $('homeStars').textContent = totalStars();
     const ch = E.chapterOf(state.unlockedLevel);
@@ -867,7 +868,8 @@
   function goalIcon(g) {
     if (g.type === 'collect') return skinEmojis()[g.t];
     if (g.type === 'box') return '<i class="mini-box"></i>';
-    return { ice: '🧊', ingredient: '🥥', score: '⭐' }[g.type] || '🎯';
+    if (g.type === 'score') return '<small class="g-word">' + T('result_score') + '</small>';
+    return { ice: '🧊', ingredient: '🥥' }[g.type] || '🎯';
   }
   function goalLabel(g, st) {
     if (g.type === 'score') return fmt(st ? Math.min(st.score, g.target) : 0) + '/' + fmt(g.target);
@@ -899,6 +901,7 @@
       $('storyText').textContent = lines[i];
       $('storyDots').innerHTML = lines.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
       $('btnStoryNext').textContent = i === lines.length - 1 ? T('story_go') : T('story_next');
+      $('btnStorySkip').classList.toggle('hidden', lines.length < 2);
     };
     const finish = () => {
       state.tips[key] = true; saveState();
@@ -948,11 +951,12 @@
     const cap = Math.round(preview.par * (n <= 4 ? 3 : 2));
     $('introStars').innerHTML = `Ходов: <b>${cap}</b> · ⭐⭐⭐ за ${th.three} · ⭐⭐ за ${th.two}` + (best ? `<br>Ваш рекорд: ${'⭐'.repeat(best)}` : '');
     renderPreBoosters();
+    $('preBoostersBlock').classList.toggle('hidden', n < 4);
     renderStuckOffer(n);
-    openModal('modalIntro');
-    // Вступление главы — при первом заходе на новый (ещё не пройденный) уровень главы.
-    // В первой главе ждём конца обучения, чтобы Гоша не спорил с подсказками Клубнички.
-    if (n <= RIFT_THRESHOLD && n >= state.unlockedLevel && (ch.index > 0 || state.tutorialDone)) showStory(ch.index, 'intro');
+    // Вступление главы — при первом заходе на новый (ещё не пройденный) уровень главы, ДО окна уровня:
+    // два окна друг на друге не открываем. В первой главе ждём конца обучения.
+    const open = () => openModal('modalIntro');
+    if (n <= RIFT_THRESHOLD && n >= state.unlockedLevel && (ch.index > 0 || state.tutorialDone)) showStory(ch.index, 'intro', open); else open();
   }
   const STUCK_OFFERS = ['hammer', 'shuffle'];
   function renderStuckOffer(n) {
@@ -1105,7 +1109,7 @@
     const w = area.clientWidth, h = area.clientHeight - $('goalsBar').offsetHeight - 14;
     if (!w || h <= 0) return;
     const S = st.size;
-    const side = Math.floor(Math.max(220, Math.min(w - 24, h - 24, 640))); // запас под деревянную раму поля
+    const side = Math.floor(Math.max(220, Math.min(w - (w <= 350 ? 12 : 24), h - 24, 640))); // запас под деревянную раму поля
     board.pad = 3; board.gap = S >= 8 ? 1.5 : 2.5;
     board.cell = (side - board.pad * 2 - board.gap * (S - 1)) / S;
     board.side = side;
@@ -1743,22 +1747,25 @@
   function showResult(r) {
     [1, 2, 3].forEach((i) => { $('rs' + i).className = 'rs' + (i === 2 ? ' rs-mid' : ''); });
     $('resultMoves').textContent = `Ходов: ${r.moves} · Очки: ${fmt(r.score)}`;
+    const early = r.n <= 5; // первые победы — без рекламы, очков пропуска и лишних кнопок
     const pills = [['💵', '+' + r.coins + (serverSettings.doubleRewards ? ' (×2)' : '')]];
     if (r.gained) pills.push(['⭐', '+' + r.gained + ' на Ферму']);
-    if (r.xp) pills.push(['🎟️', '+' + r.xp + ' XP']);
-    $('resultRewards').innerHTML = pills.map(([i, t], k) => `<div class="reward-pill" style="animation-delay:${0.9 + k * 0.15}s">${i} ${esc(t)}</div>`).join('');
+    if (r.xp && !early) pills.push(['🎟️', '+' + r.xp + ' XP']);
+    $('resultRewards').innerHTML = pills.map(([i, t], k) => `<div class="reward-pill" style="animation-delay:${0.75 + k * 0.12}s">${i} ${esc(t)}</div>`).join('');
     const dbtn = $('btnDoubleReward');
-    dbtn.classList.toggle('hidden', !!serverSettings.doubleRewards || r.doubled);
-    dbtn.disabled = false; dbtn.textContent = '📺 Удвоить награду (+' + r.coins + ' 💵)';
+    // кнопку удвоения не показываем, если рекламы нет: обещание без награды хуже, чем отсутствие кнопки
+    dbtn.classList.toggle('hidden', !!serverSettings.doubleRewards || r.doubled || early || playerId === 'guest' || !AdController);
+    dbtn.disabled = false; dbtn.textContent = '📺 Удвоить: +' + r.coins + ' 💵';
+    $('btnResultShare').classList.toggle('hidden', early);
     const note = $('resultNote');
     let noteText = '';
     const gBtn = $('btnResultGarden');
     gBtn.className = 'btn btn-ghost';
     if (!state.tips.garden) {
-      noteText = '🚜 Открыта Ферма! Трать звёзды ⭐ на постройки и получай скины, рамки и сундуки.';
+      noteText = '🚜 Открыта Ферма! Звёзды ⭐ за уровни идут на постройки.';
       state.tips.garden = true; state.tutorialDone = true; saveState();
       gBtn.className = 'btn btn-green';
-    } else if (gardenCanBuild()) { noteText = '🏗️ Хватает звёзд на постройку на Ферме!'; gBtn.className = 'btn btn-green'; }
+    } else if (gardenCanBuild()) gBtn.className = 'btn btn-green';
     else if (r.firstClear && r.n % 5 === 0) noteText = '🎁 На карте открылся сундук!';
     note.classList.toggle('hidden', !noteText);
     note.textContent = noteText;
@@ -1930,7 +1937,7 @@
   /* ============================================================
      11. МАГАЗИН
      ============================================================ */
-  const SHOP_TABS = () => [['stars', '⭐ ' + T('shop_donate')], ['hits', '🔥 ' + T('shop_hits')], ['boosters', '🚀 ' + T('shop_boosters')], ['lives', '❤️ ' + T('shop_lives')], ['chests', '🎁 ' + T('shop_chests')], ['skins', '🎨 ' + T('shop_skins')], ['profile', '👑 ' + T('shop_profile')], ['currency', '💱 ' + T('shop_currency')]];
+  const SHOP_TABS = () => [['stars', '✨ ' + T('shop_donate')], ['hits', '🔥 ' + T('shop_hits')], ['boosters', '🚀 ' + T('shop_boosters')], ['lives', '❤️ ' + T('shop_lives')], ['chests', '🎁 ' + T('shop_chests')], ['skins', '🎨 ' + T('shop_skins')], ['profile', '👑 ' + T('shop_profile')], ['currency', '💱 ' + T('shop_currency')]];
   let shopTab = 'hits';
   function renderShop() {
     $('shopTabs').innerHTML = SHOP_TABS().map(([k, n]) => `<button class="tab ${k === shopTab ? 'active' : ''}" data-st="${k}">${n}</button>`).join('');
@@ -2549,7 +2556,7 @@
     const inner = p.me ? avatarHtml() : p.photo ? `<img src="${esc(p.photo)}" alt="" data-i="${initialOf(p.name)}" onerror="this.parentNode.textContent=this.dataset.i">` : initialOf(p.name);
     let style = '';
     const d = p.itemFrame && window.FBItems.BY_ID[p.itemFrame];
-    if (d) style = `style="border:3px solid transparent;box-shadow:0 0 12px ${d.data[0]};background:linear-gradient(#2c1660,#2c1660) padding-box, conic-gradient(${d.data.join(',')}) border-box"`;
+    if (d) style = `style="border:3px solid transparent;box-shadow:0 0 12px ${d.data[0]};background:linear-gradient(#123f8c,#123f8c) padding-box, conic-gradient(${d.data.join(',')}) border-box"`;
     const fr = !d && p.frame && p.frame !== 'none' && FRAMES[p.frame] ? ' frame-' + p.frame : '';
     const myAura = MK() && MK().me && MK().me.equip && MK().me.equip.aura && MK().me.equip.aura.itemId;
     const au = p.itemAura ? ' aura-' + p.itemAura.replace('aura_', '') : (p.me && myAura ? ' aura-' + myAura.replace('aura_', '') : '');
@@ -2910,26 +2917,26 @@
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     const bg = c.createLinearGradient(0, 0, W * 0.4, H);
-    bg.addColorStop(0, '#7b3fe4'); bg.addColorStop(0.5, '#3a1580'); bg.addColorStop(1, '#16072f');
+    bg.addColorStop(0, '#49a8f2'); bg.addColorStop(0.5, '#2f86e4'); bg.addColorStop(1, '#1b5fc2');
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     const glow = c.createRadialGradient(W / 2, H * 0.45, 20, W / 2, H * 0.45, W * 0.7);
     glow.addColorStop(0, (o.accent || '#ffd23f') + '66'); glow.addColorStop(1, 'transparent');
     c.fillStyle = glow; c.fillRect(0, 0, W, H);
     // фоновые фрукты
-    const fr = ['🍓', '🍊', '🍋', '🍇', '🍏', '🫐', '🍉', '🍒'];
+    const fr = ['🍓', '🍊', '🍌', '🍇', '🍐', '🍉'];
     c.fillStyle = '#fff'; c.globalAlpha = 0.16; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (let i = 0; i < 16; i++) { c.font = `${70 + (i * 37) % 60}px ${SHARE_FONT}`; c.fillText(fr[i % fr.length], ((i * 331) % 1000) / 1000 * W, ((i * 571) % 1000) / 1000 * H); }
     c.globalAlpha = 1;
     // логотип
     const top = H * 0.075;
     c.font = `900 ${W * 0.105}px ${SHARE_FONT}`;
-    c.fillStyle = '#b02a6e'; c.fillText('FRUIT BLITZ', W / 2, top + 8);
+    c.fillStyle = '#103f8e'; c.fillText('FRUIT BLITZ', W / 2, top + 8);
     const lg = c.createLinearGradient(0, top - 60, 0, top + 60); lg.addColorStop(0, '#ffffff'); lg.addColorStop(1, '#ffd23f');
     c.fillStyle = lg; c.fillText('FRUIT BLITZ', W / 2, top);
     // панель
     const pw = W * 0.86, ph = H * 0.62, px = (W - pw) / 2, py = H * 0.15;
-    roundRect(c, px, py, pw, ph, 60); c.fillStyle = 'rgba(255,255,255,0.11)'; c.fill();
-    c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,0.28)'; c.stroke();
+    roundRect(c, px, py, pw, ph, 60); c.fillStyle = 'rgba(8,42,108,0.6)'; c.fill();
+    c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.stroke();
     // Цвет заливки влияет на прозрачность эмодзи — рисуем их непрозрачным белым
     c.fillStyle = '#fff';
     c.font = `${Math.min(W * 0.22, ph * 0.26)}px ${SHARE_FONT}`; c.fillText(o.emoji || '🏆', W / 2, py + ph * 0.2);
@@ -3096,7 +3103,13 @@
     openModal('modalNoLives');
     const upd = () => {
       tickLives();
-      if (state.lives > 0 || hasInfiniteLives()) { $('noLivesTimer').textContent = '❤️ Жизнь восстановилась!'; return; }
+      const has = state.lives > 0 || hasInfiniteLives();
+      $('noLivesTitle').textContent = has ? 'Жизнь восстановилась!' : T('nolives_title');
+      $('noLivesEmoji').textContent = has ? '❤️' : '💔';
+      ['btnRefillGems', 'btnRefillCoins'].forEach((id) => $(id).classList.toggle('hidden', has));
+      if (has) $('btnAdLife').classList.add('hidden');
+      $('btnNoLivesWait').textContent = has ? T('play') : T('wait');
+      if (has) { $('noLivesTimer').textContent = 'Можно играть дальше'; return; }
       $('noLivesTimer').textContent = 'Следующая жизнь через ' + mmss((state.nextLifeAt || Date.now()) - Date.now());
     };
     upd(); clearInterval(noLivesTimer); noLivesTimer = setInterval(() => { if ($('modalNoLives').classList.contains('hidden')) clearInterval(noLivesTimer); else upd(); }, 1000);
@@ -3170,7 +3183,9 @@
     }
     const mech = cfg.newMechanic;
     if (mech && mech !== 'swap' && MECHANIC_INFO[mech] && !state.tips['m_' + mech]) {
-      showCoach({ pos: 'bottom', text: MECHANIC_INFO[mech], btn: 'Понятно!', onBtn: () => { state.tips['m_' + mech] = true; saveState(); } });
+      // подсказка считается прочитанной сразу: она скрывается первым касанием поля и не должна возвращаться
+      state.tips['m_' + mech] = true; saveState();
+      showCoach({ pos: 'bottom', text: MECHANIC_INFO[mech], btn: 'Понятно!', autoHide: 9000 });
       return;
     }
     if (n >= 4 && !state.tips.boosters) {

@@ -41,7 +41,7 @@
     if (d.type === 'skin') return `<div class="pv pv-skin" ${st}>${d.data.map((e) => `<span>${e}</span>`).join('')}</div>`;
     if (d.type === 'board') return `<div class="pv pv-board" ${st}><div style="background:linear-gradient(150deg, ${d.data[0]}, ${d.data[1]})">${'<i></i>'.repeat(9)}</div></div>`;
     if (d.type === 'fx') return `<div class="pv pv-fx" ${st}>${d.data.map((c, i) => `<i style="background:${c};box-shadow:0 0 10px ${c};animation-delay:${i * 0.2}s"></i>`).join('')}</div>`;
-    if (d.type === 'frame') return `<div class="pv pv-frame" ${st}><span style="background:linear-gradient(#2c1660,#2c1660) padding-box, conic-gradient(${d.data.join(',')}) border-box">🙂</span></div>`;
+    if (d.type === 'frame') return `<div class="pv pv-frame" ${st}><span style="background:linear-gradient(#123f8c,#123f8c) padding-box, conic-gradient(${d.data.join(',')}) border-box">🙂</span></div>`;
     return `<div class="pv pv-badge" ${st}>${d.data}</div>`;
   }
   function card(v, opts) {
@@ -127,7 +127,7 @@
     if (!d) { el.style.border = ''; el.style.background = ''; el.style.boxShadow = ''; return; }
     el.style.border = '3px solid transparent';
     el.style.boxShadow = '0 0 14px ' + d.data[0];
-    el.style.background = `linear-gradient(#2c1660,#2c1660) padding-box, conic-gradient(${d.data.join(',')}) border-box`;
+    el.style.background = `linear-gradient(#123f8c,#123f8c) padding-box, conic-gradient(${d.data.join(',')}) border-box`;
   }
 
   /* ---------------- Уровни: забег и дроп ---------------- */
@@ -300,7 +300,7 @@
     else sell = `<p class="section-label">Продать на маркете</p><div class="a-row"><input class="a-input" id="itPrice" type="number" min="1" inputmode="numeric" placeholder="Цена в 💠" /><button class="btn btn-gold" id="itSell">Выставить</button></div><p class="muted tiny" id="itGet">Комиссия маркета ${Math.round(me.cfg.fee * 100)}%</p>`;
     $('itemBody').innerHTML = `
       <div class="item-hero" style="--rc:${r.color}">${pv(d, 120)}</div>
-      <div class="drop-rarity" style="color:${r.color}">${esc(r.name)} · ${esc(I.TYPES[d.type].name)}</div>
+      <div class="drop-rarity"><span class="rar-badge" style="background:${r.color}">${esc(r.name)}</span> ${esc(I.TYPES[d.type].name)}</div>
       <h2>${v.shiny ? '✨ ' : ''}${esc(d.name)}</h2>
       <div class="muted tiny">Экземпляр #${v.serial}${me.minted && me.minted[v.itemId] ? ' из ' + me.minted[v.itemId] : ''}</div>
       ${qualityBar(v.q)}
@@ -361,7 +361,7 @@
         .sort((a, b) => ((stats[b.id] && stats[b.id].listings) ? 1 : 0) - ((stats[a.id] && stats[a.id].listings) ? 1 : 0) || b.r - a.r);
       box.innerHTML = list.map((d) => {
         const s = stats[d.id] || {}, r = rar(d.r);
-        return `<button class="mk-row" data-item="${d.id}" style="--rc:${r.color}">${pv(d, 44)}<span class="mk-name"><b>${esc(d.name)}</b><small style="color:${r.color}">${esc(r.name)}</small></span>
+        return `<button class="mk-row" data-item="${d.id}" style="--rc:${r.color}">${pv(d, 44)}<span class="mk-name"><b>${esc(d.name)}</b><small><span class="rar-badge" style="background:${r.color}">${esc(r.name)}</span></small></span>
           <span class="mk-price">${s.min != null ? `<b>${fmt(s.min)} 💠</b><small>${s.listings} лот.</small>` : `<b class="muted">—</b><small>${s.median != null ? 'медиана ' + fmt(s.median) : 'нет лотов'}</small>`}</span></button>`;
       }).join('') || '<p class="empty">Ничего не найдено</p>';
       qsa('.mk-row', box).forEach((b) => b.addEventListener('click', () => openMarketItem(b.dataset.item)));
@@ -370,7 +370,7 @@
   async function openMarketItem(itemId) {
     const d = def(itemId), r = rar(d.r);
     $('itemBody').innerHTML = `<div class="item-hero" style="--rc:${r.color}">${pv(d, 110)}</div>
-      <div class="drop-rarity" style="color:${r.color}">${esc(r.name)} · ${esc(I.TYPES[d.type].name)}</div><h2>${esc(d.name)}</h2>
+      <div class="drop-rarity"><span class="rar-badge" style="background:${r.color}">${esc(r.name)}</span> ${esc(I.TYPES[d.type].name)}</div><h2>${esc(d.name)}</h2>
       <div id="miBody"><p class="empty">Загрузка...</p></div>`;
     A.openModal('modalItem');
     const res = await A.api('/api/market/item/' + encodeURIComponent(itemId));
@@ -501,7 +501,7 @@
       <p class="section-label">Выбрано ${tuSel.size}/10</p>
       ${list.length ? `<div class="it-grid small">${list.map((v) => card(v, { sel: tuSel.has(v.uid), size: 38 })).join('')}</div>` : '<p class="muted tiny">Нет предметов этой редкости</p>'}
       <div class="btn-row"><button class="btn btn-ghost" id="tuAuto">Выбрать 10</button><button class="btn btn-primary" id="tuGo" ${tuSel.size === 10 ? '' : 'disabled'}>🧪 Подписать</button></div>
-      <p class="section-label">Возможный результат: <span style="color:${rar(tuRarity + 1).color}">${esc(rar(tuRarity + 1).name)}</span></p>
+      <p class="section-label">Возможный результат: <span class="rar-badge" style="background:${rar(tuRarity + 1).color}">${esc(rar(tuRarity + 1).name)}</span></p>
       <div class="it-grid small">${next.map((d) => `<div class="it-card" style="--rc:${rar(d.r).color}">${pv(d, 38)}<b>${esc(d.name)}</b></div>`).join('')}</div>`;
     qsa('[data-tu]', body).forEach((b) => b.addEventListener('click', () => { tuRarity = Number(b.dataset.tu); tuSel.clear(); renderTradeup(body); }));
     qsa('.it-card[data-uid]', body).forEach((b) => b.addEventListener('click', () => {

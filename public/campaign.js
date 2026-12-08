@@ -9,11 +9,8 @@
     {
       hero: '🧑‍🌾', heroName: 'Фермер Гоша',
       boss: '🐛', bossName: 'Червь Гниль',
-      intro: [
-        'Привет, путник! Я Гоша, хранитель Клубничной Долины.',
-        'Из Королевского Сада пропал Золотой Нектар — тот самый, что оживляет все фрукты.',
-        'Следы ведут через всю страну. Поможешь мне его найти?'
-      ],
+      // первая глава — одна реплика: игрок только что закончил обучение
+      intro: ['Я Гоша, хранитель долины. Из Королевского Сада пропал Золотой Нектар — поможешь найти?'],
       bossIntro: 'Червь Гниль грызёт нашу долину! Собери фрукты быстрее, чем он их испортит.',
       outro: [
         'Ты победил Червя Гниль! Долина снова цветёт.',
@@ -112,10 +109,8 @@
     "heroName": "Farmer Gosha",
     "bossName": "Rot the Worm",
     "intro": [
-     "Hello, traveller! I'm Gosha, keeper of Strawberry Valley.",
-     "The Golden Nectar has vanished from the Royal Garden — the one that brings every fruit to life.",
-     "Its trail runs across the whole land. Will you help me find it?"
-    ],
+    "I'm Gosha, keeper of the valley. The Golden Nectar has vanished from the Royal Garden — will you help me find it?"
+   ],
     "bossIntro": "Rot the Worm is gnawing at our valley! Collect the fruit before he spoils it.",
     "outro": [
      "You beat Rot the Worm! The valley is in bloom again.",
