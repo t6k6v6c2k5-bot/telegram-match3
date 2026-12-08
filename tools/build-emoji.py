@@ -8,7 +8,7 @@ from PIL import Image
 SRC = sys.argv[1]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public', 'emo')
-SIZE = 112
+SIZE = 160  # чёткие и в крупных местах (герои сюжета, ферма, звёзды победы) на экранах с двойной плотностью
 os.makedirs(OUT, exist_ok=True)
 
 avail = {os.path.splitext(f)[0] for f in os.listdir(SRC) if re.fullmatch(r'[0-9a-f]{2,5}(-[0-9a-f]{2,5})*\.webp', f)}

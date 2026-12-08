@@ -329,10 +329,15 @@
   const MAX_LIVES = 10;
   const RIFT_THRESHOLD = 350; // после этого уровня начинается «Изнанка» — полностью другой облик игры
   const inRift = () => state.unlockedLevel > RIFT_THRESHOLD;
+  function chromeColors() {
+    if (!tg) return;
+    const r = document.body.classList.contains('rift');
+    try { if (tg.setHeaderColor) tg.setHeaderColor(r ? '#140823' : '#49a8f2'); if (tg.setBackgroundColor) tg.setBackgroundColor(r ? '#140823' : '#1b5fc2'); if (tg.setBottomBarColor) tg.setBottomBarColor(r ? '#140823' : '#123f8c'); } catch (e) { /* noop */ }
+  }
   function openRiftPortal() {
     Sound.special(); haptic('heavy');
     openModal('modalRiftPortal');
-    setTimeout(() => { document.body.classList.add('rift'); }, 300);
+    setTimeout(() => { document.body.classList.add('rift'); chromeColors(); }, 300);
   }
   const LIFE_REGEN_MS = 3 * 60 * 1000;
   function defaultState() {
@@ -729,8 +734,8 @@
     $('homeStars').textContent = totalStars();
     const ch = E.chapterOf(state.unlockedLevel);
     $('chapterEmoji').textContent = ch.emoji;
-    $('chapterLabel').textContent = 'Глава ' + ch.number;
-    $('chapterName').textContent = ch.name;
+    $('chapterLabel').textContent = inRift() ? '🌌 Изнанка' : 'Глава ' + ch.number;
+    $('chapterName').textContent = inRift() ? 'Глубина ' + (state.unlockedLevel - RIFT_THRESHOLD) : ch.name;
     const done = Math.max(0, Math.min(10, state.unlockedLevel - ch.firstLevel));
     $('chapterFill').style.width = (done * 10) + '%';
     $('chapterCount').textContent = done + '/10';
@@ -1161,7 +1166,7 @@
     const st = board.st;
     const bar = $('goalsBar');
     if (initial || bar.children.length !== st.goals.length) {
-      bar.innerHTML = st.goals.map((g, i) => `<div class="goal-chip" data-i="${i}"><span class="g-ico">${goalIcon(g)}</span><span class="g-val"></span></div>`).join('');
+      bar.innerHTML = st.goals.map((g, i) => `<div class="goal-chip" id="goalChip${i}" data-i="${i}"><span class="g-ico">${goalIcon(g)}</span><span class="g-val"></span></div>`).join('');
     }
     st.goals.forEach((g, i) => {
       const chip = bar.children[i];
@@ -1291,6 +1296,11 @@
       if (mergeTo || !el) sparks(sp.x, sp.y, col, 3);
       bx += sp.x; by += sp.y; bn++; burstColors.push(col);
     }
+    if (board.st && bn) board.st.goals.forEach((g, gi) => {
+      if (g.type !== 'collect') return;
+      const n = s.cleared.filter((c) => c.t === g.t).length;
+      if (n >= 3) flyTo(skinEmojis()[g.t], 'goalChip' + gi, Math.min(5, n), { x: bx / bn, y: by / bn });
+    });
     // Особо крупное комбо — добавляем большой всплеск капель во все стороны из центра собранной группы
     if (s.combo >= 3 && bn) juiceBurst(bx / bn, by / bn, burstColors, Math.min(34, 12 + s.combo * 4));
     if (s.iceHits.length) Sound.ice();
@@ -2288,8 +2298,12 @@
         body.appendChild(card);
       });
       const allClaimed = state.daily.quests.every((id) => state.daily.claimed[id]);
-      const bonus = el(`<div class="hero-deal pink"><span class="h-ico">🧰</span><div class="h-text"><b>Бонус за все задания</b><small>Большой сундук · новые задания завтра</small></div><button class="btn ${allClaimed && !state.daily.bonus ? 'btn-gold' : 'btn-ghost'}" ${allClaimed && !state.daily.bonus ? '' : 'disabled'}>${state.daily.bonus ? '✓' : 'Открыть'}</button></div>`);
-      bonus.querySelector('button').addEventListener('click', () => { state.daily.bonus = true; addPassXp(60); saveState(); showReward(rollChest('big'), { title: 'Бонус дня!', icon: '🧰', chest: true }).then(renderQuests); });
+      const nClaimed = state.daily.quests.filter((id) => state.daily.claimed[id]).length, nAll = state.daily.quests.length;
+      // пока задания не забраны, вместо неактивной кнопки — понятный счётчик
+      const bonusAct = state.daily.bonus ? '<span class="chip">✓</span>' : allClaimed ? '<button class="btn btn-gold">Открыть</button>' : `<span class="chip">${nClaimed}/${nAll}</span>`;
+      const bonus = el(`<div class="hero-deal pink"><span class="h-ico">🧰</span><div class="h-text"><b>Бонус за все задания</b><small>Большой сундук · новые задания завтра</small></div>${bonusAct}</div>`);
+      const bb = bonus.querySelector('button');
+      if (bb) bb.addEventListener('click', () => { state.daily.bonus = true; addPassXp(60); saveState(); showReward(rollChest('big'), { title: 'Бонус дня!', icon: '🧰', chest: true }).then(renderQuests); });
       body.appendChild(bonus);
     } else if (questTab === 'login') {
       const ready = loginReady();
@@ -3756,7 +3770,7 @@
     initTelegram();
     buildBackground();
     applyStaticI18n();
-    document.body.classList.toggle('rift', inRift());
+    document.body.classList.toggle('rift', inRift()); chromeColors();
     tickLives(); ensureDaily(); checkTitleUnlocks();
     setP(35, 'Собираем фрукты...');
     showScreen('screenHome');
@@ -3776,8 +3790,6 @@
       showReward(null, { title: 'Большое обновление! 🎉', sub: 'Новая карта, Волшебный Сад, огромный магазин и уровни без лимита ходов. Ваш прогресс сохранён, а ещё мы начислили: 💎10, 💣1, 🌈1 и полные ❤️!', icon: '🎉' });
     } else if (!state.tutorialDone) {
       setTimeout(homeTutorial, 400);
-    } else if (loginReady()) {
-      setTimeout(claimLogin, 500);
     }
     if (serverSettings.doubleRewards) setTimeout(() => showToast('🎉 Ивент: ×2 монеты за уровни!'), 1500);
   }
