@@ -375,6 +375,16 @@ const jsonSmall = express.json({ limit: '64kb' }), jsonBig = express.json({ limi
 app.use((req, res, next) => (req.path === '/api/share/prepare' || req.path === '/api/admin/news/post' ? jsonBig : jsonSmall)(req, res, next)); // карточки «Поделиться» — картинки
 // Картинки, шрифты и звуки меняются редко — их браузер хранит месяц. Скрипты и стили кэшируются только
 // с номером версии в адресе (?v=…), иначе обновление игры могло бы не дойти до игрока. Страница не кэшируется.
+// Номер сборки подставляется в адреса скриптов и стилей при каждом запуске сервера (то есть при каждом деплое),
+// поэтому после обновления игрок всегда получает свежие файлы — вручную версию менять не нужно.
+const BUILD_ID = Date.now().toString(36);
+let indexHtml = null;
+function sendIndex(req, res) {
+  if (!indexHtml) indexHtml = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/\?v=[\w.]+/g, '?v=' + BUILD_ID);
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(indexHtml);
+}
+app.get(['/', '/index.html'], sendIndex);
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: 0,
   setHeaders(res, filePath) {
@@ -563,7 +573,10 @@ const boss = require('./boss.js')({ app, requireUser, requireAdmin, players, wri
 if (economy) economy.setBossHook(boss.dealDamage);
 growth = require('./growth.js')({ app, requireUser, requireAdmin, players, saveDB, writeJSON, loadJSON, DATA_DIR, BOT_TOKEN, WEBAPP_URL, BOT_USERNAME, getBot: () => bot, getEconomy: () => economy, settings, saveSettings });
 
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// у API не бывает «страницы по умолчанию»: неизвестный адрес — это ошибка, а не index.html
+app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Не найдено' }));
+app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(players).length, uptime: Math.round(process.uptime()) }));
+app.get('*', sendIndex);
 
 app.listen(PORT, () => {
   console.log(`🚀 Fruit Blitz: порт ${PORT}`);
