@@ -384,3 +384,32 @@ body.rift .hud-ico { filter: none; }
 .lives-col small:empty { display: none; }
 .btn-row .btn { min-width: 0; }
 @media (max-width: 350px) { .result-row .btn { font-size: 12.5px; padding: 8px 2px; } }
+
+/* =====================================================================
+   Разбор критиков, партия В — ферма
+   ===================================================================== */
+.garden-scene { height: clamp(210px, 40vh, 320px); font-size: clamp(40px, 7.6vh, 62px); }
+.g-slot .g-emo { font-size: calc(1em * var(--k, 1)); }
+.g-slot .g-shadow { width: calc(1.05em * var(--k, 1)); height: .24em; }
+/* не построено — участок со светлым силуэтом; цвет только у построенного */
+.g-slot.todo .g-emo, .g-slot.todo.can .g-emo { opacity: .38; filter: brightness(0) invert(1); animation: none; transform: none; }
+.g-slot.todo .g-shadow { width: calc(1.15em * var(--k, 1)); height: .34em; bottom: -.1em; background: rgba(92,53,22,.55); border: 2px dashed #f3d6a4; border-radius: 12px; }
+.g-slot.todo.can .g-shadow { border: 2px solid #ffe27a; box-shadow: 0 0 10px rgba(255,226,122,.9); }
+.g-slot .g-cost { position: absolute; bottom: -.5em; margin: 0; font-size: 13px; white-space: nowrap; }
+.g-slot.todo.can .g-cost { animation: cost-pulse 1.4s ease-in-out infinite; }
+@keyframes cost-pulse { 50% { transform: scale(1.12); } }
+.areas-done { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; scrollbar-width: none; }
+.area-chip { flex: none; min-height: 36px; } .area-chip.on { background: linear-gradient(180deg, #ffe27a, #ffb52e); color: #4a2a00; }
+.garden-reward { background: var(--glass); border: 2px solid var(--gold); border-radius: var(--r-m); padding: 10px 12px; gap: 12px; }
+.garden-reward.flash { animation: reward-flash 1.2s ease; }
+@keyframes reward-flash { 30% { box-shadow: 0 0 0 4px rgba(255,201,60,.6), 0 0 24px rgba(255,201,60,.8); transform: scale(1.02); } }
+.rw-prev { flex: none; width: 46px; height: 46px; font-size: 20px; } .rw-skin { display: grid; place-items: center; font-size: 15px; white-space: nowrap; width: auto; min-width: 46px; }
+.rw-skin img.fe { width: 26px; height: 26px; }
+.garden-hint { margin: 10px 2px 4px; font-size: 13px; color: var(--muted); }
+.task.compact { padding: 6px 10px; min-height: 48px; }
+.task.compact .t-ico { font-size: 30px; width: 38px; }
+.task.done { opacity: 1; border-color: var(--green); }
+.screen-scroll { padding-bottom: 76px; }
+@media (prefers-reduced-motion: reduce) { .g-slot.todo.can .g-cost, .garden-reward.flash { animation: none; } }
+.g-slot { font-size: inherit; }
+.areas-done { flex-wrap: nowrap; }

@@ -73,6 +73,12 @@
           <span class="play-sub" id="homePlayLevel">Уровень 1</span>
         </button>
 
+        <button class="teaser garden-teaser" id="gardenTeaser">
+          <span class="teaser-ico" id="gardenTeaserIco">🌱</span>
+          <span class="teaser-text"><b id="gardenTeaserTitle">Ферма</b><small id="gardenTeaserSub">Стройте за звёзды</small>
+            <span class="progress small"><span class="progress-fill" id="gardenTeaserFill"></span></span></span>
+          <span class="teaser-cta">Строить ›</span>
+        </button>
         <div class="home-grid">
           <button class="home-tile" id="tileMap"><span class="tile-ico">🗺️</span><b data-i18n="home_map">Карта</b><small data-i18n="home_map_sub">Все уровни</small></button>
           <button class="home-tile" id="tileWheel"><span class="tile-ico spin-slow">🎡</span><b data-i18n="home_wheel">Колесо</b><small id="wheelHint">Бесплатно!</small><i class="dot hidden" id="dotWheel"></i></button>
@@ -88,12 +94,6 @@
           <span class="teaser-cta">Открыть ›</span><i class="dot hidden" id="dotArena"></i>
         </button>
 
-        <button class="teaser channel-teaser hidden" id="channelTeaser">
-          <span class="teaser-ico">📢</span>
-          <span class="teaser-text"><b>Подпишись на новости</b><small>Ивенты, промокоды и обновления · 💎20 + 💵1000</small></span>
-          <span class="teaser-cta">Забрать ›</span><i class="dot" id="dotChannel"></i>
-        </button>
-
         <button class="teaser pass-teaser" id="passTeaser">
           <span class="teaser-ico">🎟️</span>
           <span class="teaser-text"><b id="passTeaserTitle">Сезонный пропуск</b><small id="passTeaserSub">Уровень 0</small>
@@ -101,17 +101,12 @@
           <span class="teaser-cta" id="passTeaserCta">Открыть ›</span><i class="dot hidden" id="dotPass"></i>
         </button>
 
-        <button class="teaser garden-teaser" id="gardenTeaser">
-          <span class="teaser-ico" id="gardenTeaserIco">🌱</span>
-          <span class="teaser-text"><b id="gardenTeaserTitle">Ферма</b><small id="gardenTeaserSub">Стройте за звёзды</small>
-            <span class="progress small"><span class="progress-fill" id="gardenTeaserFill"></span></span></span>
-          <span class="teaser-cta">Строить ›</span>
+        <button class="teaser channel-teaser hidden" id="channelTeaser">
+          <span class="teaser-ico">📢</span>
+          <span class="teaser-text"><b>Подпишись на новости</b><small>Ивенты, промокоды и обновления · 💎20 + 💵1000</small></span>
+          <span class="teaser-cta">Забрать ›</span><i class="dot" id="dotChannel"></i>
         </button>
-        <button class="teaser" id="questTeaser">
-          <span class="teaser-ico">📋</span>
-          <span class="teaser-text"><b>Задания дня</b><small id="questTeaserSub">0/3 выполнено</small></span>
-          <span class="teaser-cta">›</span>
-        </button>
+
       </div>
     </section>
 
@@ -120,7 +115,7 @@
       <div class="screen-head">
         <button class="back-btn" data-go="screenHome" aria-label="Назад">←</button>
         <h2>Карта уровней</h2>
-        <span class="chip">⭐ <b id="mapStars">0</b></span>
+        <span class="chip">🌟 <b id="mapStars">0</b></span>
       </div>
       <div class="screen-scroll map-scroll" id="mapScroll"><div id="mapTrack" class="map-track"></div></div>
     </section>
@@ -158,7 +153,7 @@
 
     <!-- ============ САД ============ -->
     <section id="screenGarden" class="screen">
-      <div class="screen-head"><h2 data-i18n="garden_title">Ферма</h2><span class="chip">⭐ <b id="gardenStars">0</b></span></div>
+      <div class="screen-head"><h2 data-i18n="garden_title">Ферма</h2><span class="chip">⭐ <b id="gardenStars">0</b> свободно</span></div>
       <div class="screen-scroll" id="gardenBody"></div>
     </section>
 

@@ -234,15 +234,20 @@
     { name: 'Сладкий город', bg: ['#f8a5c2', '#b03a6f'], items: [['🍭', 'Леденцы', 4], ['🧁', 'Кондитерская', 5], ['🍩', 'Пончики', 5], ['🎠', 'Карусель', 6], ['🏯', 'Дворец', 6]], reward: { coins: 1500, gems: 30, title: 'gardener' } },
     { name: 'Звёздная обсерватория', bg: ['#6c3ce0', '#1c1044'], items: [['🔭', 'Телескоп', 5], ['🚀', 'Ракета', 5], ['🛸', 'НЛО', 6], ['🪐', 'Планета', 6], ['🌌', 'Галактика', 7]], reward: { coins: 2000, gems: 40, chest: 'legend' } }
   ];
-  const SLOT_POS = [[20, 60], [50, 50], [80, 60], [33, 84], [67, 84]];
+  // Места построек: задний ряд выше и дальше, передний — ниже; середина свободна под тропинку
+  const SLOT_POS = [[17, 60], [39, 55], [82, 58], [28, 88], [72, 87]];
+  // Относительный размер постройки: дом крупнее трактора, курица меньше дерева — иначе сцена выглядит набором наклеек
+  const GARDEN_SCALE = { '🌱': .6, '🐔': .7, '🦆': .7, '🦜': .7, '🐚': .6, '🍓': .75, '🫐': .75, '🍯': .75, '🍩': .75, '🌻': .85, '🍍': .85, '🍭': .85, '🔭': .9,
+    '🌳': 1.2, '🍊': 1.05, '🌴': 1.25, '🛖': 1.15, '🎠': 1.2, '🪐': 1.2, '🌌': 1.2, '🏡': 1.35, '🏠': 1.3, '🏯': 1.4, '🌋': 1.45 };
   // Оформление сцены сада для каждой области: небо (верх, низ), дальний холм, ближний холм, светило
+  // ground — передний план; furrows — борозды пашни; fence — изгородь; path — тропинка; water — полоса воды
   const GARDEN_THEMES = [
-    { sky: ['#7fd0ff', '#d9f4ff'], far: '#8fdc7a', near: '#4fb85a', sun: '☀️', deco: ['🌼', '🌿', '🍄'] },
-    { sky: ['#ff9f6b', '#ffe3a3'], far: '#b5d96a', near: '#78b84a', sun: '🌅', deco: ['🌾', '🍃', '🌼'] },
-    { sky: ['#6fd0ff', '#caf1ff'], far: '#3fa9e0', near: '#f3d88f', sun: '☀️', deco: ['🦀', '🌊', '🐚'] },
-    { sky: ['#4fd0e0', '#c2f5ff'], far: '#2fa56b', near: '#48c47e', sun: '☀️', deco: ['🌺', '🌿', '🦋'] },
-    { sky: ['#ffb3d5', '#ffe8f3'], far: '#ff9cc8', near: '#e86aa5', sun: '🌈', deco: ['🍬', '🍒', '✨'] },
-    { sky: ['#140a33', '#43248f'], far: '#3b2a80', near: '#261a5c', sun: '🌙', deco: ['✨', '⭐', '💫'], night: true }
+    { sky: ['#7fd0ff', '#d9f4ff'], far: '#8fdc7a', near: '#4fb85a', sun: '☀️', deco: ['🌼', '🌿', '🍄'], ground: '#a9713a', furrows: true, fence: true, path: '#ecd39a' },
+    { sky: ['#ff9f6b', '#ffe3a3'], far: '#b5d96a', near: '#78b84a', sun: '🌅', deco: ['🌾', '🍃', '🌼'], ground: '#b98a4a', furrows: true, fence: true, path: '#f0dba8' },
+    { sky: ['#6fd0ff', '#caf1ff'], far: '#7fd6a0', near: '#58c08a', sun: '☀️', deco: ['🦀', '🌊', '🐚'], ground: '#f0d9a0', water: '#4db4ee' },
+    { sky: ['#4fd0e0', '#c2f5ff'], far: '#2fa56b', near: '#48c47e', sun: '☀️', deco: ['🌺', '🌿', '🦋'], ground: '#ecd596', path: '#f7e9c0' },
+    { sky: ['#ffb3d5', '#ffe8f3'], far: '#ff9cc8', near: '#e86aa5', sun: '🌈', deco: ['🍬', '🍒', '✨'], ground: '#f6b3cf', path: '#fff0f6', tiles: true },
+    { sky: ['#140a33', '#43248f'], far: '#3b2a80', near: '#261a5c', sun: '🌙', deco: ['✨', '⭐', '💫'], night: true, ground: '#2a2148' }
   ];
   function gardenArea(i) {
     const base = GARDEN_AREAS[i % GARDEN_AREAS.length];
@@ -718,11 +723,11 @@
     const next = area.items.findIndex((_, i) => !state.garden.built.includes(i));
     $('gardenTeaserIco').textContent = next >= 0 ? area.items[next][0] : '🌳';
     $('gardenTeaserTitle').textContent = 'Ферма: ' + area.name;
-    $('gardenTeaserSub').textContent = next >= 0 ? `Далее: ${area.items[next][1]} — ⭐${area.items[next][2]} (у вас ⭐${state.starsBank})` : 'Область завершена!';
+    const need = next >= 0 ? area.items[next][2] : 0;
+    $('gardenTeaserSub').textContent = next < 0 ? 'Область достроена — забери награду' : state.starsBank >= need ? `${area.items[next][1]} за ⭐${need} — можно строить` : `До «${area.items[next][1]}» ещё ⭐${need - state.starsBank}`;
     $('gardenTeaserFill').style.width = (state.garden.built.length / area.items.length * 100) + '%';
     ensureDaily();
     const qDone = state.daily.quests.filter((id) => { const d = QUEST_POOL.find((x) => x.id === id); return d && (state.daily.progress[d.stat] || 0) >= d.target; }).length;
-    $('questTeaserSub').textContent = `${qDone}/${state.daily.quests.length} выполнено · бонус-сундук за все`;
     updateBadges();
   }
 
@@ -1850,55 +1855,81 @@
      10. ВОЛШЕБНЫЙ САД (главная цель игры: звёзды → постройки → награды)
      ============================================================ */
   let freshSlot = -1;
-  function renderGarden() {
-    $('gardenStars').textContent = state.starsBank;
-    const gi = state.garden.area, area = gardenArea(gi);
-    const built = state.garden.built;
-    const body = $('gardenBody');
+  let gardenView = -1; // просмотр уже достроенной области (-1 — текущая)
+  let gardenPrevFill = null;
+  function rewardPreview(rw) {
+    if (rw.frame) return `<span class="avatar frame-${rw.frame} rw-prev">${avatarHtml()}</span>`;
+    if (rw.skin && SKINS[rw.skin]) return `<span class="rw-prev rw-skin">${SKINS[rw.skin].emojis.slice(0, 3).join('')}</span>`;
+    if (rw.title && TITLES[rw.title]) return `<span class="rw-prev rw-skin">${TITLES[rw.title].icon}</span>`;
+    return '<span class="rw-prev rw-skin">🎁</span>';
+  }
+  function gardenScene(gi, area, built, viewOnly) {
     const th = GARDEN_THEMES[gi % GARDEN_THEMES.length];
     const slots = area.items.map((it, i) => {
       const [x, y] = SLOT_POS[i % SLOT_POS.length];
-      const isBuilt = built.includes(i);
+      const isBuilt = viewOnly || built.includes(i);
       const can = !isBuilt && state.starsBank >= it[2];
       const cls = isBuilt ? 'built' : 'todo' + (can ? ' can' : '');
-      return `<button class="g-slot ${cls}${i === freshSlot ? ' fresh' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" ${isBuilt ? 'disabled' : `data-build="${i}"`}>
-        <span class="g-shadow"></span><span class="g-emo">${it[0]}</span>${isBuilt ? '' : `<span class="g-cost">${can ? '🔨' : '⭐'}${it[2]}</span>`}</button>`;
+      // задний ряд чуть мельче переднего — появляется глубина
+      const k = (GARDEN_SCALE[it[0]] || 1) * (y < 70 ? .9 : 1.05);
+      return `<button class="g-slot ${cls}${i === freshSlot ? ' fresh' : ''}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)};--k:${k}" ${isBuilt ? 'disabled' : `data-build="${i}"`} aria-label="${esc(it[1])}">
+        <span class="g-shadow"></span><span class="g-emo">${it[0]}</span>${isBuilt ? '' : `<span class="g-cost">⭐${it[2]}</span>`}</button>`;
     }).join('');
-    const deco = [[8, 90], [92, 88], [50, 95], [6, 70], [94, 72]].map(([x, y], k) => `<span class="g-deco" style="left:${x}%;top:${y}%">${th.deco[k % th.deco.length]}</span>`).join('');
+    const deco = [[6, 92], [94, 90], [52, 97], [5, 72], [95, 74]].map(([x, y], k) => `<span class="g-deco" style="left:${x}%;top:${y}%">${th.deco[k % th.deco.length]}</span>`).join('');
     const stars = th.night ? Array.from({ length: 14 }, (_, k) => `<i class="g-star" style="left:${(k * 37) % 100}%;top:${(k * 23) % 45}%;animation-delay:${(k % 5) * .4}s"></i>`).join('') : '';
-    // Сцена фермы: небо, дальние холмы, вспаханное поле с бороздами, изгородь и тропинка
-    const fence = Array.from({ length: 13 }, (_, k) => `<rect x="${k * 8 + 1}" y="41" width="2.2" height="9" rx=".8" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>`).join('');
-    const furrows = [58, 64, 71, 79, 88].map((y, k) => `<path d="M-2 ${y} Q25 ${y - 5 - k} 50 ${y - 1} T102 ${y - 3}" fill="none" stroke="rgba(60,34,10,.32)" stroke-width="${1.1 + k * .25}"/>`).join('');
-    const scene = `<div class="garden-scene${th.night ? ' night' : ''}" style="background:linear-gradient(180deg, ${th.sky[0]}, ${th.sky[1]})">
+    const fence = th.fence ? `<rect x="0" y="43.2" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/><rect x="0" y="46.6" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>`
+      + Array.from({ length: 13 }, (_, k) => `<rect x="${k * 8 + 1}" y="41" width="2.2" height="9" rx=".8" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>`).join('') : '';
+    const furrows = th.furrows ? [58, 64, 71, 79, 88].map((y, k) => `<path d="M-2 ${y} Q25 ${y - 5 - k} 50 ${y - 1} T102 ${y - 3}" fill="none" stroke="rgba(60,34,10,.32)" stroke-width="${1.1 + k * .25}"/>`).join('') : '';
+    const tiles = th.tiles ? [60, 70, 82].map((y) => `<path d="M0 ${y} H100" stroke="rgba(255,255,255,.45)" stroke-width=".6"/>`).join('') + [12, 30, 50, 70, 88].map((x) => `<path d="M${x} 52 L${x + (x - 50) * .5} 100" stroke="rgba(255,255,255,.45)" stroke-width=".6"/>`).join('') : '';
+    const water = th.water ? `<path d="M0 49 Q25 45 50 48 T100 46 V60 Q75 56 50 59 T0 57Z" fill="${th.water}"/><path d="M6 52 h10 M40 54 h12 M72 51 h9" stroke="rgba(255,255,255,.7)" stroke-width=".7" stroke-linecap="round"/>` : '';
+    const path = th.path ? `<path d="M44 100 Q46 78 50 62 Q52 56 50 51 L54 51 Q57 58 56 64 Q55 80 60 100Z" fill="${th.path}" opacity=".9"/>` : '';
+    return `<div class="garden-scene${th.night ? ' night' : ''}" style="background:linear-gradient(180deg, ${th.sky[0]}, ${th.sky[1]})">
         ${stars}<span class="garden-sun">${th.sun}</span><span class="garden-cloud c1">☁️</span><span class="garden-cloud c2">☁️</span>
         <svg class="g-hills" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 40 Q18 26 36 36 T70 32 T100 36 V100 H0Z" fill="${th.far}"/>
           <path d="M0 50 Q25 42 50 47 T100 45 V100 H0Z" fill="${th.near}"/>
-          <path d="M0 55 Q25 47 50 52 T100 50 V100 H0Z" fill="${th.night ? '#3a2a14' : '#a9713a'}" opacity=".92"/>
-          ${furrows}
-          <path d="M44 100 Q46 78 50 62 Q52 56 50 51 L54 51 Q57 58 56 64 Q55 80 60 100Z" fill="${th.night ? '#5a4a2c' : '#ecd39a'}" opacity=".9"/>
-          <rect x="0" y="43.2" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>
-          <rect x="0" y="46.6" width="100" height="1.5" fill="#f6efe2" stroke="#b9a788" stroke-width=".3"/>
-          ${fence}
+          <path d="M0 55 Q25 47 50 52 T100 50 V100 H0Z" fill="${th.ground}" opacity=".95"/>
+          ${water}${furrows}${tiles}${path}${fence}
         </svg>${deco}${slots}
       </div>`;
-    const tasks = area.items.map((it, i) => {
-      const isBuilt = built.includes(i);
-      const can = state.starsBank >= it[2];
-      return `<div class="task ${isBuilt ? 'done' : ''}"><span class="t-ico">${it[0]}</span><span class="t-name">${esc(it[1])}<small>${isBuilt ? 'Построено' : 'Стоимость: ⭐' + it[2]}</small></span>${isBuilt ? '<span class="t-done">✓</span>' : `<button class="btn ${can ? 'btn-green' : 'btn-ghost'}" data-build="${i}">${can ? 'Построить' : '⭐' + it[2]}</button>`}</div>`;
-    }).join('');
-    const doneAreas = [];
-    for (let i = 0; i < gi; i++) doneAreas.push(`<span class="chip">✅ ${esc(gardenArea(i).name)}</span>`);
-    body.innerHTML = `
-      <div class="garden-head"><div style="flex:1"><span class="g-num">Область ${gi + 1}</span><b>${esc(area.name)}</b>
-        <div class="progress"><div class="progress-fill" style="width:${built.length / area.items.length * 100}%"></div></div></div>
-        <span class="chip">${built.length}/${area.items.length}</span></div>
-      ${scene}
-      <div class="garden-reward">🎁 <span>Награда за область: <b>${esc(rewardText(area.reward))}</b></span></div>
-      <p class="section-label">Постройки</p>${tasks}
-      <p class="muted tiny" style="margin-top:12px">⭐ Звёзды дают за уровни: чем меньше ходов, тем больше звёзд. Можно перепроходить уровни ради ⭐⭐⭐!</p>
-      ${doneAreas.length ? `<p class="section-label">Завершённые области</p><div class="areas-done">${doneAreas.join('')}</div>` : ''}`;
-    qsa('[data-build]', body).forEach((b) => b.addEventListener('click', () => buildGarden(+b.dataset.build)));
+  }
+  function renderGarden() {
+    $('gardenStars').textContent = state.starsBank;
+    const body = $('gardenBody');
+    const cur = state.garden.area;
+    const doneChips = [];
+    for (let i = 0; i < cur; i++) doneChips.push(`<button class="chip area-chip${i === gardenView ? ' on' : ''}" data-area="${i}">✅ ${esc(gardenArea(i).name)}</button>`);
+    const strip = doneChips.length ? `<div class="areas-done">${doneChips.join('')}</div>` : '';
+    if (gardenView >= 0 && gardenView < cur) {
+      // просмотр достроенной области: то, что игрок уже построил, остаётся с ним
+      const area = gardenArea(gardenView);
+      body.innerHTML = `${strip}<div class="garden-head"><div style="flex:1"><span class="g-num">Область ${gardenView + 1} · достроена</span><b>${esc(area.name)}</b></div><span class="chip">${area.items.length}/${area.items.length}</span></div>
+        ${gardenScene(gardenView, area, [], true)}
+        <button class="btn btn-ghost" id="btnGardenBack">← К текущей области</button>`;
+      $('btnGardenBack').addEventListener('click', () => { gardenView = -1; Sound.click(); renderGarden(); });
+    } else {
+      gardenView = -1;
+      const gi = cur, area = gardenArea(gi), built = state.garden.built;
+      const fill = built.length / area.items.length * 100, left = area.items.length - built.length;
+      const tasks = area.items.map((it, i) => {
+        if (built.includes(i)) return '';
+        const can = state.starsBank >= it[2];
+        return `<div class="task compact"><span class="t-ico">${it[0]}</span><span class="t-name">${esc(it[1])}</span><button class="btn ${can ? 'btn-green' : 'btn-ghost'}" data-build="${i}">⭐ ${it[2]}</button></div>`;
+      }).join('');
+      body.innerHTML = `${strip}
+        <div class="garden-head"><div style="flex:1"><span class="g-num">Область ${gi + 1}</span><b>${esc(area.name)}</b>
+          <div class="progress"><div class="progress-fill" id="gardenFill" style="width:${gardenPrevFill == null ? fill : gardenPrevFill}%"></div></div></div>
+          <span class="chip">${built.length}/${area.items.length}</span></div>
+        ${gardenScene(gi, area, built, false)}
+        <div class="garden-reward${gardenPrevFill != null ? ' flash' : ''}">${rewardPreview(area.reward)}<span>${left ? `Ещё ${left} ${left === 1 ? 'постройка' : left < 5 ? 'постройки' : 'построек'} — и награда:` : 'Награда за область:'} <b>${esc(rewardText(area.reward))}</b></span></div>
+        <p class="garden-hint">Звёзды ⭐ дают за уровни: до трёх за каждый. Уровни можно переигрывать.</p>
+        ${tasks}`;
+      // полоса прогресса доезжает от прежнего значения — видно шаг к награде
+      if (gardenPrevFill != null) requestAnimationFrame(() => { const f = $('gardenFill'); if (f) f.style.width = fill + '%'; });
+      gardenPrevFill = null;
+      qsa('[data-build]', body).forEach((b) => b.addEventListener('click', () => buildGarden(+b.dataset.build)));
+    }
+    qsa('[data-area]', body).forEach((b) => b.addEventListener('click', () => { gardenView = +b.dataset.area; Sound.click(); renderGarden(); }));
     freshSlot = -1;
   }
   async function buildGarden(i) {
@@ -1906,7 +1937,7 @@
     if (!it || state.garden.built.includes(i)) return;
     if (state.starsBank < it[2]) {
       Sound.nope(); haptic('warning');
-      const ok = await confirmBox('Не хватает звёзд', `Нужно ещё ⭐${it[2] - state.starsBank}. Проходи уровни — за каждый дают до 3 звёзд!`, '▶ Играть');
+      const ok = await confirmBox('Не хватает звёзд', `Нужно ещё ⭐${it[2] - state.starsBank}. Проходи уровни — за каждый дают до 3 звёзд!`, 'Играть');
       if (ok) { showScreen('screenMap'); openIntro(state.unlockedLevel); }
       return;
     }
@@ -1916,8 +1947,10 @@
     dailyStat('build', 1);
     saveNow(); scheduleSync();
     freshSlot = i;
+    gardenPrevFill = (state.garden.built.length - 1) / area.items.length * 100;
     Sound.build(); haptic('success');
     renderGarden();
+    showToast(`${it[0]} ${it[1]}: построено · −⭐${it[2]}`);
     const slot = qsa('.g-slot')[i];
     if (slot) { const r = slot.getBoundingClientRect(); burstConfetti(r.left + r.width / 2, r.top + r.height / 2, 40); }
     updateBadges();
@@ -2702,7 +2735,7 @@
       ${!p.showcase.length ? `<p class="muted tiny" style="text-align:center">${mine ? 'Проходите уровни — за победы выпадают предметы!' : 'Коллекция пока пуста'}</p>` : ''}
       <div class="pf-col"><span>💎 Коллекция</span><b>${fmt(p.collection.count)} шт. · ${fmt(p.collection.value)} 💠</b></div>
       <div class="pf-stats">${stat('🚩', 'уровень', Math.max(0, p.bestLevel - 1))}${stat('⭐', 'звёзд', fmt(p.totalStars))}${stat('🏆', 'побед', fmt(pub.wins || 0))}
-        ${stat('💯', 'на 3 ⭐', fmt(pub.perfects || 0))}${stat('🌳', 'областей сада', pub.garden || 0)}${stat('🎟️', 'пропуск', pub.pass || 0)}</div>
+        ${stat('💯', 'на 3 ⭐', fmt(pub.perfects || 0))}${stat('🌳', 'областей фермы', pub.garden || 0)}${stat('🎟️', 'пропуск', pub.pass || 0)}</div>
       ${p.recent && p.recent.length ? `<p class="section-label">✨ Последние успехи</p>${p.recent.map((e) => `<div class="pf-event">${FEED_ICO[e.kind] || '•'} ${feedHtml(e, false)} <small>· ${agoText(e.at)}</small></div>`).join('')}` : ''}
       <p class="muted tiny" style="text-align:center;margin-top:10px">В игре с ${since}</p>`;
     qsa('[data-sc]', $('profileBody')).forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.sc; profileSel = profileSel === i ? null : i; Sound.select(); renderProfile(); }));
@@ -3012,7 +3045,7 @@
   function shareProfile() {
     const done = Math.max(0, state.unlockedLevel - 1);
     shareCard('profile', { emoji: (TITLES[state.equippedTitle] || TITLES.novice).icon, title: displayName,
-      lines: [`🚩 Пройдено уровней: ${done}`, `⭐ Звёзд: ${totalStars()} · 🌳 Областей сада: ${state.garden.areasDone || 0}`, `🎟️ Пропуск: уровень ${passLevel()}`],
+      lines: [`🚩 Пройдено уровней: ${done}`, `⭐ Звёзд: ${totalStars()} · 🚜 Областей фермы: ${state.garden.areasDone || 0}`, `🎟️ Пропуск: уровень ${passLevel()}`],
       text: `Мой прогресс в Fruit Blitz: ${done} уровней и ⭐${totalStars()}! Догонишь? 🍓` });
   }
 
@@ -3633,7 +3666,6 @@
   $('tileDaily').addEventListener('click', () => { Sound.click(); if (loginReady()) claimLogin(); else { questTab = 'login'; qsa('[data-qtab]').forEach((x) => x.classList.toggle('active', x.dataset.qtab === 'login')); showScreen('screenQuests'); } });
   $('tileGift').addEventListener('click', () => { Sound.click(); if (giftReady()) claimFreeGift(); else showToast('🎁 Следующий подарок через ' + mmss(4 * 3600000 - (Date.now() - state.freeGiftLast))); });
   $('gardenTeaser').addEventListener('click', () => { Sound.click(); showScreen('screenGarden'); });
-  $('questTeaser').addEventListener('click', () => { Sound.click(); questTab = 'daily'; qsa('[data-qtab]').forEach((x) => x.classList.toggle('active', x.dataset.qtab === 'daily')); showScreen('screenQuests'); });
   document.addEventListener('pointerdown', () => ensureAudio(), { once: true });
 
   // Системная кнопка «Назад» Telegram
