@@ -373,7 +373,16 @@ app.use(compression()); // сжимаем все ответы — game.js/style.
 app.use((req, res, next) => { if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate'); next(); });
 const jsonSmall = express.json({ limit: '64kb' }), jsonBig = express.json({ limit: '3mb' });
 app.use((req, res, next) => (req.path === '/api/share/prepare' || req.path === '/api/admin/news/post' ? jsonBig : jsonSmall)(req, res, next)); // карточки «Поделиться» — картинки
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
+// Картинки, шрифты и звуки меняются редко — их браузер хранит месяц. Скрипты и стили кэшируются только
+// с номером версии в адресе (?v=…), иначе обновление игры могло бы не дойти до игрока. Страница не кэшируется.
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    const rel = path.relative(path.join(__dirname, 'public'), filePath).split(path.sep).join('/');
+    if (/^(emo|fonts|sfx)\//.test(rel) && !rel.endsWith('map.js')) res.setHeader('Cache-Control', 'public, max-age=2592000');
+    else if (/\.(js|css)$/.test(rel) && res.req && res.req.query && res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+  }
+}));
 
 app.get('/api/game-settings', (req, res) => res.json({ success: true, ...publicSettings() }));
 app.get('/api/leaderboard', (req, res) => {

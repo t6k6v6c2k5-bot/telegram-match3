@@ -100,9 +100,15 @@
       if (!actx) {
         const C = window.AudioContext || window.webkitAudioContext;
         if (!C) return null;
-        actx = new C(); master = actx.createGain(); master.gain.value = 0.55; master.connect(actx.destination);
+        actx = new C(); master = actx.createGain(); master.gain.value = 0.9;
+        // компрессор на выходе: несколько звуков сразу (каскад, взрыв) не перегружают динамик
+        const comp = actx.createDynamicsCompressor();
+        comp.threshold.value = -10; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.1;
+        master.connect(comp).connect(actx.destination);
+        loadSfx();
       }
-      if (actx.state === 'suspended') actx.resume();
+      // после звонка или сворачивания iOS оставляет контекст в состоянии 'interrupted' — возобновляем из любого не рабочего
+      if (actx.state !== 'running') actx.resume();
     } catch (e) { return null; }
     return actx;
   }
@@ -132,52 +138,65 @@
     const g = ctx.createGain(); g.gain.setValueAtTime(vol || 0.3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f).connect(g).connect(master); src.start(t0);
   }
-  /* Звуки — записанные сэмплы (public/sfx, CC0). Пока файл не загрузился или не декодировался,
-     играет прежний синтезированный вариант, так что тишины не бывает. */
-  const SFX = ['click', 'select', 'swap', 'nope', 'pop', 'thud', 'special', 'zap', 'booster', 'goal', 'star', 'coin', 'win', 'chest', 'build'];
+  /* Звуки — записанные сэмплы (public/sfx, CC0; собираются tools/build-sfx.py). Пока файл не загрузился
+     или не декодировался, играет синтезированный вариант, так что тишины не бывает. */
+  const SFX_FIRST = ['select', 'swap', 'pop', 'thud', 'miss', 'click', 'land'];           // нужны для первого же хода
+  const SFX_LATER = ['nope', 'special', 'transform', 'zap', 'goal', 'star', 'coin', 'ice', 'box', 'booster', 'build', 'lose', 'win', 'chest'];
+  const SFX_MP3 = { booster: 1, build: 1, lose: 1, win: 1, chest: 1 };
   const sfxBuf = {};
   let sfxLoading = false;
   function loadSfx() {
     const ctx = actx; if (!ctx || sfxLoading) return;
     sfxLoading = true;
-    SFX.forEach((name) => {
-      fetch('sfx/' + name + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
-        .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
-        .then((buf) => { sfxBuf[name] = buf; }).catch(() => { /* останется синтезированный звук */ });
-    });
+    const load = (name) => fetch('sfx/' + name + (SFX_MP3[name] ? '.mp3' : '.wav')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+      .then((buf) => { sfxBuf[name] = buf; }).catch(() => { /* останется синтезированный звук */ });
+    SFX_FIRST.forEach(load);
+    setTimeout(() => SFX_LATER.forEach(load), 2500); // остальные — чуть позже, чтобы не спорить за канал с картинками
   }
   /** Проиграть сэмпл. rate — высота/скорость, vol — громкость, delay — задержка в секундах. Вернёт false, если сэмпла ещё нет. */
   function sfx(name, rate, vol, delay) {
     if (!state.sound) return true;
     const ctx = ensureAudio(); if (!ctx) return true;
-    loadSfx();
     const buf = sfxBuf[name]; if (!buf) return false;
     const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate || 1;
-    const g = ctx.createGain(); g.gain.value = vol == null ? 0.9 : vol;
+    const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol;
     src.connect(g).connect(master); src.start(ctx.currentTime + (delay || 0));
     return true;
   }
+  // лесенка комбо по мажорной пентатонике: каждый следующий хлопок звучит выше и в лад с предыдущим
+  const COMBO_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const Sound = {
-    click() { sfx('click', 1, 0.7) || tone(660, 0.07, 'sine', 0.15); },
-    select() { sfx('select', 1, 0.8) || tone(520, 0.05, 'triangle', 0.12); },
-    swap() { sfx('swap', 1.1, 0.8) || tone(380, 0.09, 'sine', 0.12, 0, 560); },
-    nope() { sfx('nope', 1, 0.7) || (tone(200, 0.12, 'square', 0.08), tone(160, 0.12, 'square', 0.08, 0.08)); },
-    // каскад: каждый следующий хлопок немного выше — слышно, как растёт комбо
+    click() { sfx('click') || tone(660, 0.07, 'sine', 0.1); },
+    select() { sfx('select') || tone(520, 0.05, 'triangle', 0.08); },
+    swap() { sfx('swap') || tone(380, 0.09, 'sine', 0.08, 0, 560); },
+    // промах свайпа — мягкий: это не ошибка, а «не сложилось»
+    miss() { sfx('miss', 0.9, 0.8) || tone(240, 0.08, 'sine', 0.06); },
+    // настоящий отказ: нет монет, закрытый уровень
+    nope() { sfx('nope', 1, 0.9) || (tone(200, 0.12, 'square', 0.05), tone(160, 0.12, 'square', 0.05, 0.08)); },
     pop(combo) {
-      const k = Math.min((combo || 1) - 1, 10);
-      if (sfx('pop', Math.pow(1.07, k), 1)) return;
-      const b = 520 * Math.pow(1.12, Math.min(k, 8)); tone(b, 0.12, 'triangle', 0.2, 0, b * 1.6); tone(b * 1.5, 0.1, 'sine', 0.08, 0.03);
+      const k = Math.min(Math.max((combo || 1) - 1, 0), COMBO_STEPS.length - 1);
+      if (sfx('pop', Math.pow(2, COMBO_STEPS[k] / 12), 1)) return;
+      const b = 520 * Math.pow(2, COMBO_STEPS[k] / 12); tone(b, 0.12, 'triangle', 0.12, 0, b * 1.6);
     },
-    special() { sfx('special', 1, 0.9) || (tone(700, 0.18, 'sawtooth', 0.1, 0, 1400), tone(1050, 0.2, 'triangle', 0.12, 0.05)); },
-    boom() { if (sfx('thud', 0.5, 1)) { sfx('pop', 0.6, 0.7, 0.04); noise(0.25, 0.18, 700); } else { noise(0.35, 0.35, 900); tone(100, 0.3, 'sine', 0.4, 0, 40); } },
-    zap() { sfx('zap', 1.2, 0.9) || (noise(0.2, 0.2, 3000), tone(1200, 0.18, 'sawtooth', 0.08, 0, 300)); },
-    booster() { sfx('booster', 1, 0.9) || tone(300, 0.2, 'square', 0.12, 0, 900); },
-    coin() { if (sfx('coin', 1.15, 0.9)) sfx('coin', 1.45, 0.6, 0.07); else { tone(1300, 0.07, 'square', 0.07); tone(1750, 0.1, 'square', 0.07, 0.06); } },
-    star(i) { sfx('star', Math.pow(1.19, i || 0), 1) || (tone(660 * Math.pow(1.26, i), 0.25, 'triangle', 0.2), tone(990 * Math.pow(1.26, i), 0.25, 'sine', 0.1, 0.05)); },
-    win() { sfx('win', 1, 1) || [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.18, i * 0.11)); },
-    build() { sfx('build', 1, 1) || [392, 523, 659, 784].forEach((f, i) => tone(f, 0.2, 'triangle', 0.16, i * 0.07)); },
-    chest() { sfx('chest', 1, 1) || [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.15, 0.25 + i * 0.08)); },
-    goal() { sfx('goal', 1, 0.9) || (tone(880, 0.12, 'sine', 0.12), tone(1320, 0.18, 'sine', 0.12, 0.08)); }
+    special() { sfx('special') || (tone(700, 0.18, 'sawtooth', 0.06, 0, 1400), tone(1050, 0.2, 'triangle', 0.08, 0.05)); },
+    transform() { sfx('transform', 0.8, 1) || tone(500, 0.25, 'triangle', 0.1, 0, 900); },
+    // удар: сэмпл даёт щелчок атаки, низ добавляет короткий синус 100→40 Гц — в записи баса нет
+    boom(vol) { const v = vol || 1; sfx('thud', 0.9, v); tone(100, 0.3, 'sine', 0.3 * v, 0, 40); noise(0.22, 0.12 * v, 700); },
+    zap() { sfx('zap', 1.1, 0.9) || (noise(0.2, 0.15, 3000), tone(1200, 0.18, 'sawtooth', 0.05, 0, 300)); },
+    booster() { sfx('booster') || tone(300, 0.2, 'square', 0.08, 0, 900); },
+    coin() { if (sfx('coin', 1, 0.9)) sfx('coin', 1.26, 0.7, 0.08); else { tone(1300, 0.07, 'square', 0.05); tone(1750, 0.1, 'square', 0.05, 0.06); } },
+    // три звезды — мажорное трезвучие
+    star(i) { const r = [1, 1.26, 1.5][i] || 1; sfx('star', r, 1) || tone(660 * r, 0.25, 'triangle', 0.14); },
+    win() { sfx('win') || [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.12, i * 0.11)); },
+    lose() { sfx('lose') || [392, 349, 311, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, i * 0.14)); },
+    build() { sfx('build') || [392, 523, 659, 784].forEach((f, i) => tone(f, 0.2, 'triangle', 0.1, i * 0.07)); },
+    chest() { sfx('chest') || [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'triangle', 0.1, 0.25 + i * 0.08)); },
+    goal() { sfx('goal') || (tone(880, 0.12, 'sine', 0.08), tone(1320, 0.18, 'sine', 0.08, 0.08)); },
+    ice() { sfx('ice', 1.1, 0.9); },
+    box(broken) { sfx('box', broken ? 0.85 : 1.1, broken ? 1 : 0.7); },
+    chain() { sfx('box', 1.4, 0.8); },
+    land() { sfx('land', 1, 0.5); }
   };
 
   /* ============================================================
@@ -311,7 +330,7 @@
   const RIFT_THRESHOLD = 350; // после этого уровня начинается «Изнанка» — полностью другой облик игры
   const inRift = () => state.unlockedLevel > RIFT_THRESHOLD;
   function openRiftPortal() {
-    Sound.nope(); haptic('error');
+    Sound.special(); haptic('heavy');
     openModal('modalRiftPortal');
     setTimeout(() => { document.body.classList.add('rift'); }, 300);
   }
@@ -1069,10 +1088,15 @@
     if (t.t === 'ING') { cls += ' c-ing'; emo = '🥥'; }
     else if (t.s === 'rainbow') { cls += ' c-rb'; emo = '🌈'; }
     else { cls += ' c' + t.t; emo = emojis[t.t] || '❓'; if (t.s) cls += ' sp-' + t.s; }
-    el.className = cls;
-    el.querySelector('.emo').textContent = emo;
-    el.style.width = el.style.height = board.cell + 'px';
-    el.style.setProperty('--emo', Math.round(board.cell * 0.72) + 'px'); // фрукт занимает больше места в клетке — лучше видно
+    // DOM трогаем только при реальном изменении: после каждого хода сверяются все фишки поля,
+    // и перезапись текста заставляла бы заново создавать 64 картинки
+    if (el.className !== cls) el.className = cls;
+    if (el._emo !== emo) { el._emo = emo; el.querySelector('.emo').textContent = emo; }
+    if (el._cell !== board.cell) {
+      el._cell = board.cell;
+      el.style.width = el.style.height = board.cell + 'px';
+      el.style.setProperty('--emo', Math.round(board.cell * 0.72) + 'px'); // фрукт занимает больше места в клетке — лучше видно
+    }
   }
   function makeTile(t) {
     const el = document.createElement('div');
@@ -1083,9 +1107,10 @@
     return el;
   }
   function placeTile(el, r, c, instant) {
-    const p = cellPos(r, c);
+    const p = cellPos(r, c), tr = `translate(${p.x}px, ${p.y}px)`;
+    if (instant && el.style.transform === tr && !el.style.transition && !el.style.opacity) return; // уже на месте — без принудительного пересчёта вёрстки
     if (instant) el.style.transition = 'none';
-    el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    el.style.transform = tr;
     if (instant) { void el.offsetWidth; el.style.transition = ''; }
   }
   function buildBoardDom() {
@@ -1225,7 +1250,7 @@
     const pa = cellPos(s.a.r, s.a.c), pb = cellPos(s.b.r, s.b.c), k = 0.42;
     const part = (el, from, to) => { if (!el) return; el.style.transition = 'transform 90ms ease-out'; el.style.transform = `translate(${from.x + (to.x - from.x) * k}px, ${from.y + (to.y - from.y) * k}px)`; };
     part(a, pa, pb); part(b, pb, pa);
-    Sound.nope(); haptic('light');
+    Sound.miss(); haptic('light');
     await wait(90);
     [[a, s.a], [b, s.b]].forEach(([el, c]) => { if (!el) return; el.style.transition = 'transform 140ms cubic-bezier(.3,1.6,.5,1)'; placeTile(el, c.r, c.c); });
     await wait(150);
@@ -1268,6 +1293,9 @@
     }
     // Особо крупное комбо — добавляем большой всплеск капель во все стороны из центра собранной группы
     if (s.combo >= 3 && bn) juiceBurst(bx / bn, by / bn, burstColors, Math.min(34, 12 + s.combo * 4));
+    if (s.iceHits.length) Sound.ice();
+    if (s.boxHits.length) Sound.box(s.boxHits.some((h) => h.left <= 0));
+    if (s.lockBreaks.length) Sound.chain();
     s.iceHits.forEach((h) => {
       const el = board.ice.get(E.K(h.r, h.c));
       if (!el) return;
@@ -1315,6 +1343,7 @@
       drop(el, sp.toR - sp.fromR, sp.toR, sp.c, 90);
     });
     await wait(maxDur + 20);
+    if (moved.length) Sound.land();
     moved.forEach((el) => { el.style.transition = ''; });
   }
   async function animCollect(s) {
@@ -1335,7 +1364,7 @@
       styleTile(el, { t: t.t, s: t.s });
       el.classList.add('transform');
     });
-    Sound.special(); haptic('heavy');
+    Sound.transform(); haptic('heavy');
     await wait(420);
   }
   async function animShuffle(s) {
@@ -1411,7 +1440,7 @@
   async function levelFailed() {
     board.done = true; board.busy = true;
     clearHint(); clearSelection(); hideCoach();
-    Sound.nope(); haptic('error');
+    Sound.lose(); haptic('error');
     showBanner('Ходы закончились!');
     await wait(900);
     const left = board.st.goals.filter((g) => g.count > 0).length;
@@ -1642,12 +1671,11 @@
     await runTurn(res.steps);
   }
   async function fxNuke() {
-    Sound.boom(); Sound.boom();
+    Sound.boom(1.3);
     board.el.classList.add('shake-big');
     const flash = document.createElement('div'); flash.className = 'fx-nuke-flash'; board.el.appendChild(flash);
     const cloud = document.createElement('div'); cloud.className = 'fx-nuke-cloud'; cloud.textContent = '☢️💥'; board.el.appendChild(cloud);
     const ring = document.createElement('div'); ring.className = 'fx-nuke-ring'; board.el.appendChild(ring);
-    for (let i = 0; i < 22; i++) setTimeout(() => tone(70 + i * 4, 0.05, 'sawtooth', 0.06), i * 18);
     await wait(700);
     board.el.classList.remove('shake-big');
     [flash, cloud, ring].forEach((e) => e.remove());
@@ -1677,7 +1705,7 @@
       const ring = document.createElement('div'); const cs = board.cell * 2.2;
       ring.className = 'fx-ring'; ring.style.cssText += `left:${p.x - board.el.getBoundingClientRect().left - cs / 2}px;top:${p.y - board.el.getBoundingClientRect().top - cs / 2}px;width:${cs}px;height:${cs}px;border-color:#ffe066`;
       board.el.appendChild(ring);
-      tone(1400, 0.05, 'square', 0.08);
+      sfx('zap', 1.6, 0.8) || tone(1400, 0.05, 'square', 0.05);
       haptic('medium');
       board.el.classList.remove('shake'); void board.el.offsetWidth; board.el.classList.add('shake');
       await wait(120);
@@ -2329,7 +2357,7 @@
     wheelRot = wheelRot - (wheelRot % 360) + 360 * 6 + (360 - (idx * seg + seg / 2));
     $('wheel').style.transform = `rotate(${wheelRot}deg)`;
     haptic('medium');
-    for (let i = 0; i < 18; i++) setTimeout(() => { tone(900 + i * 20, 0.03, 'square', 0.05); }, i * i * 12);
+    for (let i = 0; i < 18; i++) setTimeout(() => { sfx('select', 0.9 + i * 0.02, 0.5) || tone(900 + i * 20, 0.03, 'square', 0.04); }, i * i * 12);
     return wait(4400).then(async () => {
       spinning = false;
       $('btnSpin').disabled = false; $('btnAdSpin').disabled = false;
@@ -3666,7 +3694,7 @@
   $('tileDaily').addEventListener('click', () => { Sound.click(); if (loginReady()) claimLogin(); else { questTab = 'login'; qsa('[data-qtab]').forEach((x) => x.classList.toggle('active', x.dataset.qtab === 'login')); showScreen('screenQuests'); } });
   $('tileGift').addEventListener('click', () => { Sound.click(); if (giftReady()) claimFreeGift(); else showToast('🎁 Следующий подарок через ' + mmss(4 * 3600000 - (Date.now() - state.freeGiftLast))); });
   $('gardenTeaser').addEventListener('click', () => { Sound.click(); showScreen('screenGarden'); });
-  document.addEventListener('pointerdown', () => ensureAudio(), { once: true });
+  document.addEventListener('pointerdown', () => ensureAudio());
 
   // Системная кнопка «Назад» Telegram
   function updateBackButton() {
@@ -3712,7 +3740,7 @@
   }
   setInterval(() => { tickLives(); renderHud(); updateHomeTimers(); }, 1000);
   setInterval(() => { updateBadges(); if (!document.hidden) syncWithServer(); }, 45000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); flushTrack(); syncWithServer(); } else { tickLives(); renderHud(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); flushTrack(); syncWithServer(); } else { tickLives(); renderHud(); if (actx) ensureAudio(); } });
   window.addEventListener('pagehide', saveNow);
 
   function checkTitleUnlocks() {
@@ -3731,17 +3759,16 @@
     setP(35, 'Собираем фрукты...');
     showScreen('screenHome');
     setP(60, 'Синхронизация...');
-    if (playerId !== 'guest') {
-      await Promise.race([checkAdmin(), wait(3000)]);
-      await Promise.race([syncWithServer(), wait(4000)]);
-    } else {
-      const s = await Promise.race([api('/api/game-settings'), wait(3000).then(() => null)]);
-      if (s && s.ok) applyServerSettings(s.data);
-    }
+    // Прогресс лежит на устройстве, поэтому сеть не держит заставку: ждём её недолго, остальное доезжает в фоне
+    const net = playerId !== 'guest'
+      ? Promise.all([checkAdmin(), syncWithServer()]).then(() => { if (currentScreen === 'screenHome') renderHome(); renderHud(); })
+      : api('/api/game-settings').then((r) => { if (r && r.ok) applyServerSettings(r.data); });
+    await Promise.race([net.catch(() => {}), wait(1200)]);
     setP(100, 'Готово!');
-    await wait(300);
     $('splash').classList.add('hide');
+    setTimeout(() => { const sp = $('splash'); if (sp) sp.remove(); }, 600);
     showScreen('screenHome');
+    if (window.FBEmoji) window.FBEmoji.preload(skinEmojis().concat(['🔨', '🔀', '🚀', '💣', '🌈', '🥥', '🧊', '⭐']));
     if (state.migratedGift) {
       delete state.migratedGift; saveNow();
       showReward(null, { title: 'Большое обновление! 🎉', sub: 'Новая карта, Волшебный Сад, огромный магазин и уровни без лимита ходов. Ваш прогресс сохранён, а ещё мы начислили: 💎10, 💣1, 🌈1 и полные ❤️!', icon: '🎉' });

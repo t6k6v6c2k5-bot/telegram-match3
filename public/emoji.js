@@ -36,6 +36,7 @@
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
       const img = document.createElement('img');
       img.className = 'fe'; img.alt = m[0]; img.draggable = false; img.decoding = 'async';
+      img.loading = 'lazy'; // картинки скрытых экранов и окон не запрашиваются, пока их не покажут
       img.onerror = onError;
       img.src = 'emo/' + MAP[m[1]] + '.webp';
       frag.appendChild(img);

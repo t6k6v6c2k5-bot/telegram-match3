@@ -413,3 +413,7 @@ body.rift .hud-ico { filter: none; }
 @media (prefers-reduced-motion: reduce) { .g-slot.todo.can .g-cost, .garden-reward.flash { animation: none; } }
 .g-slot { font-size: inherit; }
 .areas-done { flex-wrap: nowrap; }
+
+/* облака фермы двигаются трансформацией — без пересчёта вёрстки на каждом кадре */
+.garden-cloud { left: 0; animation-name: cloud-t; }
+@keyframes cloud-t { from { transform: translateX(-15vw); } to { transform: translateX(110vw); } }
