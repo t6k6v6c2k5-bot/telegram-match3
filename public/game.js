@@ -184,7 +184,7 @@
      2. КОНТЕНТ: скины, рамки, звания, бустеры, сад, задания
      ============================================================ */
   const SKINS = {
-    classic: { name: 'Фрукты', emojis: ['🍎', '🍋', '🍇', '🫐', '🍊', '🍏'], price: 0 },
+    classic: { name: 'Фрукты', emojis: ['🍓', '🍌', '🍇', '🍐', '🍊', '🍉'], price: 0 }, // шесть разных силуэтов: различимы и без цвета
     hearts: { name: 'Сердечки', emojis: ['❤️', '💛', '💜', '💙', '🧡', '💚'], price: 800 },
     neon: { name: 'Неон-кубы', emojis: ['🟥', '🟨', '🟪', '🟦', '🟧', '🟩'], price: 1500 },
     animals: { name: 'Зверята', emojis: ['🦊', '🐥', '🦄', '🐳', '🐯', '🐸'], price: 2500 },
@@ -494,9 +494,15 @@
     updateBadges();
     updateBackButton();
   }
-  function openModal(id) { hideCoach(); $(id).classList.remove('hidden'); }
-  function closeModal(id) { $(id).classList.add('hidden'); }
-  const anyModalOpen = () => qsa('.overlay').some((o) => !o.classList.contains('hidden'));
+  const closingTimers = {};
+  function openModal(id) { hideCoach(); clearTimeout(closingTimers[id]); $(id).classList.remove('hidden', 'closing'); }
+  function closeModal(id) {
+    const el = $(id);
+    if (el.classList.contains('hidden') || el.classList.contains('closing')) return;
+    el.classList.add('closing');
+    closingTimers[id] = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('closing'); }, 140);
+  }
+  const anyModalOpen = () => qsa('.overlay').some((o) => !o.classList.contains('hidden') && !o.classList.contains('closing'));
 
   let toastTimer = null;
   function showToast(msg) {
@@ -860,7 +866,8 @@
   function skinEmojis() { if (board && board.level > RIFT_THRESHOLD) return RIFT_EMOJIS; return (MK() && MK().skinEmojis()) || (SKINS[state.equippedSkin] || SKINS.classic).emojis; }
   function goalIcon(g) {
     if (g.type === 'collect') return skinEmojis()[g.t];
-    return { ice: '🧊', box: '📦', ingredient: '🥥', score: '⭐' }[g.type] || '🎯';
+    if (g.type === 'box') return '<i class="mini-box"></i>';
+    return { ice: '🧊', ingredient: '🥥', score: '⭐' }[g.type] || '🎯';
   }
   function goalLabel(g, st) {
     if (g.type === 'score') return fmt(st ? Math.min(st.score, g.target) : 0) + '/' + fmt(g.target);
@@ -938,7 +945,8 @@
     else if (rg) $('introNew').textContent = rg.boss + ' ' + rg.bossIntro;
     const th = E.starThresholds(preview.par);
     const best = state.levelStars[n] || 0;
-    $('introStars').innerHTML = `Ходов без ограничений! ⭐⭐⭐ — до ${th.three} ходов · ⭐⭐ — до ${th.two}` + (best ? `<br>Ваш рекорд: ${'⭐'.repeat(best)}` : '');
+    const cap = Math.round(preview.par * (n <= 4 ? 3 : 2));
+    $('introStars').innerHTML = `Ходов: <b>${cap}</b> · ⭐⭐⭐ за ${th.three} · ⭐⭐ за ${th.two}` + (best ? `<br>Ваш рекорд: ${'⭐'.repeat(best)}` : '');
     renderPreBoosters();
     renderStuckOffer(n);
     openModal('modalIntro');
@@ -1008,8 +1016,9 @@
     const run = MK() ? await MK().startRun(n, pre) : null;
     board.run = run ? { id: run.runId, log: [] } : null;
     board.st = E.createBoard(board.cfg, { preBoosters: pre, seed: run ? run.seed : undefined });
-    board.moveCap = Math.round(board.st.par * 3); // щедрый запас — втрое больше, чем нужно для 3⭐
-    board.done = false; board.busy = false; board.armed = null; board.selected = null; paused = false;
+    // Первые уровни — обучение с большим запасом; дальше лимит равен двойной норме: проиграть можно, но не случайно
+    board.moveCap = Math.round(board.st.par * (n <= 4 ? 3 : 2));
+    board.done = false; board.busy = false; board.armed = null; board.selected = null; board.queued = null; paused = false;
     board.snap = { cleared: 0, specials: 0 };
     board.t0 = Date.now();
     track('lvl_start', { n });
@@ -1019,7 +1028,8 @@
     showScreen('screenGame');
     $('gameLevelNum').textContent = n > RIFT_THRESHOLD ? '🌌' + (n - RIFT_THRESHOLD) : n;
     buildBoardDom();
-    requestAnimationFrame(() => { layoutBoard(); renderGoals(true); });
+    renderGoals(true);
+    requestAnimationFrame(() => { layoutBoard(); dropIn(); });
     renderBoosterBar();
     updateGameHud();
     if (pre.length) showBanner('Бустеры на поле!');
@@ -1027,6 +1037,17 @@
     scheduleHint();
   }
 
+  /* Начало уровня: фишки падают в свои клетки волной слева направо — видно, что уровень начался */
+  function dropIn() {
+    const st = board.st; if (!st) return;
+    for (let r = 0; r < st.size; r++) for (let c = 0; c < st.size; c++) {
+      const t = st.tiles[r][c], el = t && board.tiles.get(t.id), ti = el && el.querySelector('.ti');
+      if (!ti) continue;
+      ti.style.animationDelay = (c * 22 + (st.size - 1 - r) * 14) + 'ms';
+      ti.classList.add('drop-in');
+      setTimeout(() => { ti.classList.remove('drop-in'); ti.style.animationDelay = ''; }, 620);
+    }
+  }
   const cellPos = (r, c) => ({ x: board.pad + c * (board.cell + board.gap), y: board.pad + r * (board.cell + board.gap) });
   function setRect(el, r, c, grow) {
     const p = cellPos(r, c), g = grow || 0;
@@ -1080,8 +1101,9 @@
     const st = board.st;
     if (!st) return;
     const area = $('boardArea');
-    const w = area.clientWidth, h = area.clientHeight;
-    if (!w || !h) return;
+    // цели стоят вплотную над полем в той же области, поэтому их высота вычитается
+    const w = area.clientWidth, h = area.clientHeight - $('goalsBar').offsetHeight - 14;
+    if (!w || h <= 0) return;
     const S = st.size;
     const side = Math.floor(Math.max(220, Math.min(w - 24, h - 24, 640))); // запас под деревянную раму поля
     board.pad = 3; board.gap = S >= 8 ? 1.5 : 2.5;
@@ -1120,7 +1142,9 @@
   function updateGameHud() {
     const st = board.st;
     if (!st) return;
-    $('movesValue').textContent = st.moves;
+    const left = board.moveCap ? Math.max(0, board.moveCap - st.moves) : st.moves;
+    $('movesValue').textContent = left;
+    $('movesLabel').textContent = board.moveCap ? 'Осталось ходов' : 'Ходы';
     $('scoreValue').textContent = fmt(st.score);
     const th = E.starThresholds(st.par), stars = E.computeStars(st.moves, st.par);
     let fill;
@@ -1131,8 +1155,8 @@
     $('smStar1').classList.add('on');
     $('smStar2').classList.toggle('on', stars >= 2);
     $('smStar3').classList.toggle('on', stars >= 3);
-    $('starHint').textContent = stars === 3 ? `⭐⭐⭐ — ещё ${th.three - st.moves} ход.` : stars === 2 ? `⭐⭐ — ещё ${th.two - st.moves} ход.` : board.moveCap ? `⚠️ Осталось ${Math.max(0, board.moveCap - st.moves)} ход. до провала` : 'Ходы не ограничены — доведи до конца!';
-    $('starHint').classList.toggle('warn', stars < 2 && board.moveCap && board.moveCap - st.moves <= 5);
+    $('starHint').textContent = stars === 3 ? `⭐⭐⭐ ещё ${th.three - st.moves}` : stars === 2 ? `⭐⭐ ещё ${th.two - st.moves}` : '⭐';
+    $('movesBox').classList.toggle('warn', !!board.moveCap && board.moveCap - st.moves <= 5);
     renderGoals(false);
   }
   function showBanner(text, gold) {
@@ -1168,45 +1192,69 @@
     let sx = 0, sy = 0;
     step.cleared.forEach((c) => { const p = cellPos(c.r, c.c); sx += p.x; sy += p.y; });
     const el = document.createElement('div');
-    el.className = 'fx-score';
-    el.textContent = '+' + step.score;
+    const combo = step.combo || 1;
+    el.className = 'fx-score' + (combo >= 3 ? ' hot' : '');
+    el.textContent = '+' + step.score + (combo >= 2 ? ' ×' + combo : '');
+    el.style.fontSize = (18 + Math.min(combo, 6) * 4) + 'px';
     el.style.left = (sx / step.cleared.length + board.cell / 2) + 'px';
     el.style.top = (sy / step.cleared.length + board.cell / 2) + 'px';
     board.el.appendChild(el);
-    setTimeout(() => el.remove(), 850);
+    setTimeout(() => el.remove(), 720);
   }
-  const COMBO_WORDS = ['', '', 'Сладко!', 'Сочно!', 'Супер!', 'Невероятно!', 'Фруктовый шторм!', 'Божественно!'];
+  const COMBO_WORDS = ['', '', '', '', 'Супер!', 'Невероятно!', 'Фруктовый шторм!', 'Божественно!'];
 
-  async function animSwap(s, back) {
+  async function animSwap(s) {
     const a = board.tiles.get(s.a.id), b = board.tiles.get(s.b.id);
     if (a) placeTile(a, s.b.r, s.b.c);
     if (b) placeTile(b, s.a.r, s.a.c);
-    Sound.swap();
-    await wait(185);
-    if (back) {
-      if (a) { placeTile(a, s.a.r, s.a.c); a.classList.add('nope'); }
-      if (b) placeTile(b, s.b.r, s.b.c);
-      Sound.nope(); haptic('error');
-      await wait(200);
-      if (a) a.classList.remove('nope');
-    }
+    Sound.swap(); haptic('light');
+    await wait(130);
+  }
+  /* Неверный ход: фишки идут навстречу меньше чем на полклетки и пружинят назад — короткий отказ вместо полного обмена */
+  async function animNope(s) {
+    const a = board.tiles.get(s.a.id), b = board.tiles.get(s.b.id);
+    const pa = cellPos(s.a.r, s.a.c), pb = cellPos(s.b.r, s.b.c), k = 0.42;
+    const part = (el, from, to) => { if (!el) return; el.style.transition = 'transform 90ms ease-out'; el.style.transform = `translate(${from.x + (to.x - from.x) * k}px, ${from.y + (to.y - from.y) * k}px)`; };
+    part(a, pa, pb); part(b, pb, pa);
+    Sound.nope(); haptic('light');
+    await wait(90);
+    [[a, s.a], [b, s.b]].forEach(([el, c]) => { if (!el) return; el.style.transition = 'transform 140ms cubic-bezier(.3,1.6,.5,1)'; placeTile(el, c.r, c.c); });
+    await wait(150);
+    [a, b].forEach((el) => { if (el) el.style.transition = ''; });
   }
   async function animClear(s) {
     board.turnCombo = Math.max(board.turnCombo, s.combo);
     s.explosions.forEach(fxExplosion);
+    const big = s.explosions.some((e) => e.s === 'bomb2' || e.s === 'rainbow'), mid = s.explosions.some((e) => e.s === 'bomb');
+    const shake = (cls) => { board.el.classList.remove('shake', 'shake-s', 'shake-l'); void board.el.offsetWidth; board.el.classList.add(cls); };
     if (s.explosions.length) {
-      if (s.explosions.some((e) => e.s === 'bomb' || e.s === 'rainbow')) Sound.boom(); else Sound.zap();
+      if (big || mid) Sound.boom(); else Sound.zap();
       haptic('heavy');
-      board.el.classList.remove('shake'); void board.el.offsetWidth; board.el.classList.add('shake');
-    } else { Sound.pop(s.combo); haptic(s.combo > 1 ? 'medium' : 'light'); }
-    let bx = 0, by = 0, bn = 0; const burstColors = [];
+      shake(big ? 'shake-l' : mid ? 'shake' : 'shake-s');
+    } else { Sound.pop(s.combo); haptic(s.combo > 1 ? 'medium' : 'light'); if (s.combo >= 4) shake('shake-s'); }
+    // Ракета «летит»: фишки лопаются по очереди от неё, а не все в одном кадре
+    const rockets = s.explosions.filter((e) => e.s === 'rh' || e.s === 'rv' || e.s === 'row');
+    const popDelay = (c) => {
+      if (!rockets.length || big || mid) return 0;
+      let d = 99;
+      rockets.forEach((e) => { if (e.s !== 'rv' && c.r === e.r) d = Math.min(d, Math.abs(c.c - e.c)); if (e.s !== 'rh' && c.c === e.c) d = Math.min(d, Math.abs(c.r - e.r)); });
+      return d === 99 ? 0 : d * 22;
+    };
+    // Четыре в ряд без взрыва: фишки съезжаются в клетку будущей спец-фишки
+    const mergeTo = (!s.explosions.length && s.created.length === 1) ? cellPos(s.created[0].r, s.created[0].c) : null;
+    let bx = 0, by = 0, bn = 0, maxDelay = 0; const burstColors = [];
     for (const c of s.cleared) {
       const el = board.tiles.get(c.id);
       board.tiles.delete(c.id);
-      if (el) { el.classList.add('pop'); setTimeout(() => el.remove(), 290); }
+      const d = popDelay(c); maxDelay = Math.max(maxDelay, d);
       const sp = screenPt(c.r, c.c);
       const col = (MK() && MK().fxColor()) || (typeof c.t === 'number' && c.t >= 0 ? TILE_HEX[c.t] : '#fff');
-      sparks(sp.x, sp.y, col, s.cleared.length > 20 ? 2 : 5);
+      if (el && mergeTo) {
+        el.style.transition = 'transform 120ms cubic-bezier(.5,0,1,.6), opacity 60ms linear 70ms';
+        el.style.transform = `translate(${mergeTo.x}px, ${mergeTo.y}px)`; el.style.opacity = '0';
+        setTimeout(() => el.remove(), 140);
+      } else if (el) setTimeout(() => { el.classList.add('pop'); sparks(sp.x, sp.y, col, s.cleared.length > 20 ? 2 : 5); setTimeout(() => el.remove(), 260); }, d);
+      if (mergeTo || !el) sparks(sp.x, sp.y, col, 3);
       bx += sp.x; by += sp.y; bn++; burstColors.push(col);
     }
     // Особо крупное комбо — добавляем большой всплеск капель во все стороны из центра собранной группы
@@ -1230,41 +1278,35 @@
     });
     floatScore(s);
     if (s.created.length) {
-      await wait(150);
-      s.created.forEach((t) => { const el = makeTile(t); placeTile(el, t.r, t.c, true); el.classList.add('born'); setTimeout(() => el.classList.remove('born'), 400); });
+      await wait(120);
+      s.created.forEach((t) => { const el = makeTile(t); placeTile(el, t.r, t.c, true); el.classList.add('born'); setTimeout(() => el.classList.remove('born'), 260); const cp = cellPos(t.r, t.c), sz = board.cell * 1.6; fxAt('fx-ring', t.r, t.c, sz, sz, cp.x + board.cell / 2 - sz / 2, cp.y + board.cell / 2 - sz / 2); });
       Sound.special(); haptic('medium');
       board.createdSpecial = true;
     }
-    if (s.combo >= 3 && s.combo <= 7 && !board.done) showBanner(COMBO_WORDS[s.combo]);
+    if (s.combo >= 4 && s.combo <= 7 && !board.done) showBanner(COMBO_WORDS[s.combo]);
     else if (s.combo > 7 && !board.done) showBanner(COMBO_WORDS[7]);
     updateGameHud();
-    await wait(s.explosions.length ? 300 : 230);
+    await wait((s.explosions.length ? 220 : 170) + maxDelay);
   }
   async function animFall(s) {
     let maxDur = 0;
-    const moved = [], landed = [];
-    s.moves.forEach((m) => {
-      const el = board.tiles.get(m.id);
-      if (!el) return;
-      const dur = 140 + Math.abs(m.toR - m.fromR) * 55;
-      el.style.transition = `transform ${dur}ms cubic-bezier(.35,1.3,.55,1)`;
-      placeTile(el, m.toR, m.c);
+    const moved = [];
+    const drop = (el, rows, toR, c, base) => {
+      const dur = Math.min(420, base + rows * 45);
+      el.style.transition = `transform ${dur}ms cubic-bezier(.5,0,.8,.5)`;
+      placeTile(el, toR, c);
       moved.push(el); maxDur = Math.max(maxDur, dur);
-      if (m.toR - m.fromR >= 2) landed.push(el);
-    });
+      // «шлёп» в момент приземления именно этой фишки; чем выше падала, тем сильнее сжатие
+      setTimeout(() => { const ti = el.querySelector('.ti'); if (!ti) return; ti.classList.remove('land', 'land-hard'); void ti.offsetWidth; ti.classList.add(rows >= 3 ? 'land-hard' : 'land'); setTimeout(() => ti.classList.remove('land', 'land-hard'), 190); }, dur);
+    };
+    s.moves.forEach((m) => { const el = board.tiles.get(m.id); if (el) drop(el, Math.abs(m.toR - m.fromR), m.toR, m.c, 80); });
     s.spawns.forEach((sp) => {
       const el = makeTile({ id: sp.id, t: sp.t, s: sp.s });
       placeTile(el, sp.fromR, sp.c, true);
-      const dur = 160 + (sp.toR - sp.fromR) * 55;
-      el.style.transition = `transform ${dur}ms cubic-bezier(.35,1.3,.55,1)`;
-      placeTile(el, sp.toR, sp.c);
-      moved.push(el); maxDur = Math.max(maxDur, dur);
-      if (sp.toR - sp.fromR >= 2) landed.push(el);
+      drop(el, sp.toR - sp.fromR, sp.toR, sp.c, 90);
     });
-    await wait(Math.min(maxDur, 620) + 20);
+    await wait(maxDur + 20);
     moved.forEach((el) => { el.style.transition = ''; });
-    // Сочный «шлёп» при приземлении после долгого падения — сжатие и пружинистое восстановление формы
-    landed.forEach((el) => { const ti = el.querySelector('.ti'); if (!ti) return; ti.classList.remove('land'); void ti.offsetWidth; ti.classList.add('land'); setTimeout(() => ti.classList.remove('land'), 230); });
   }
   async function animCollect(s) {
     s.items.forEach((it) => {
@@ -1303,7 +1345,7 @@
   async function playSteps(steps) {
     for (const s of steps) {
       if (!board.st) return;
-      if (s.kind === 'swap') await animSwap(s, false);
+      if (s.kind === 'swap') await animSwap(s);
       else if (s.kind === 'clear') await animClear(s);
       else if (s.kind === 'fall') await animFall(s);
       else if (s.kind === 'collect') await animCollect(s);
@@ -1328,7 +1370,14 @@
   }
 
   /* ---------------- Ход игрока ---------------- */
-  const canAct = () => board.st && !board.busy && !board.done && !paused && currentScreen === 'screenGame' && !anyModalOpen();
+  const canTouch = () => board.st && !board.done && !paused && currentScreen === 'screenGame' && !anyModalOpen();
+  const canAct = () => canTouch() && !board.busy;
+  // Игрок видит следующий ход раньше, чем закончилась анимация: один свайп или тап запоминаем и выполняем сразу после неё
+  function runQueued() {
+    const q = board.queued; board.queued = null;
+    if (!q || !canAct()) return;
+    if (q.swap) doSwap(q.swap[0], q.swap[1]); else onTap(q.tap);
+  }
   async function runTurn(steps) {
     board.busy = true;
     board.turnCombo = 1;
@@ -1337,6 +1386,7 @@
     reconcileBoard();
     board.busy = false;
     afterTurn();
+    runQueued();
   }
   function collectTurnStats() {
     const st = board.st;
@@ -1386,11 +1436,12 @@
     scheduleHint();
   }
   async function doSwap(a, b) {
+    if (canTouch() && board.busy && !board.armed) { board.queued = { swap: [a, b] }; return; }
     if (!canAct()) return;
     clearSelection(); clearHint();
     const res = E.trySwap(board.st, a, b);
     if (!res.valid) {
-      if (res.swapStep) { board.busy = true; await animSwap(res.swapStep, true); board.busy = false; }
+      if (res.swapStep) { board.busy = true; await animNope(res.swapStep); board.busy = false; runQueued(); }
       else if (res.reason === 'blocked') {
         Sound.nope(); haptic('error');
         const blockedLock = [a, b].some((p) => board.st.lock[p.r] && board.st.lock[p.r][p.c]);
@@ -1420,25 +1471,35 @@
     return { r, c };
   }
   let drag = null;
+  const dragTi = (cell) => { const t = board.st && board.st.tiles[cell.r] && board.st.tiles[cell.r][cell.c]; const el = t && board.tiles.get(t.id); return el ? el.querySelector('.ti') : null; };
+  const releasePress = () => { if (drag && drag.ti) { drag.ti.classList.remove('pressed'); drag.ti.style.transform = ''; } };
   board.el.addEventListener('pointerdown', (ev) => {
     ensureAudio();
-    if (!canAct()) return;
+    hideCoach(); // подсказка обучения не должна мешать ходу
+    if (!canTouch()) return;
     const cell = cellFromEvent(ev);
     if (!cell) return;
-    drag = { cell, x: ev.clientX, y: ev.clientY, moved: false };
+    drag = { cell, x: ev.clientX, y: ev.clientY, moved: false, ti: null };
+    if (!board.busy && !board.armed && E.isMovable(board.st, cell.r, cell.c)) { drag.ti = dragTi(cell); if (drag.ti) drag.ti.classList.add('pressed'); haptic('select'); }
     try { board.el.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ }
   });
   board.el.addEventListener('pointermove', (ev) => {
     if (!drag || drag.moved) return;
     const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-    const th = Math.max(12, board.cell * 0.28);
-    if (Math.abs(dx) < th && Math.abs(dy) < th) return;
+    const th = Math.max(10, board.cell * 0.22);
+    if (Math.abs(dx) < th && Math.abs(dy) < th) {
+      // до порога фишка тянется за пальцем по главной оси
+      if (drag.ti) { const lim = board.cell * 0.35, cl = (v) => Math.max(-lim, Math.min(lim, v)); drag.ti.style.transform = Math.abs(dx) > Math.abs(dy) ? `translateX(${cl(dx)}px) scale(.96)` : `translateY(${cl(dy)}px) scale(.96)`; }
+      return;
+    }
     drag.moved = true;
+    releasePress();
     if (board.armed) return;
     const t = Math.abs(dx) > Math.abs(dy) ? { r: drag.cell.r, c: drag.cell.c + Math.sign(dx) } : { r: drag.cell.r + Math.sign(dy), c: drag.cell.c };
     doSwap(drag.cell, t);
   });
   const endDrag = (ev, cancel) => {
+    releasePress();
     if (drag && !drag.moved && !cancel) onTap(drag.cell);
     drag = null;
   };
@@ -1448,6 +1509,7 @@
   function tileEl(cell) { const t = board.st.tiles[cell.r][cell.c]; return t ? board.tiles.get(t.id) : null; }
   function clearSelection() { if (board.selected) { const el = tileEl(board.selected); if (el) el.classList.remove('selected'); } board.selected = null; }
   function onTap(cell) {
+    if (canTouch() && board.busy && !board.armed) { board.queued = { tap: cell }; return; }
     if (!canAct()) return;
     if (board.armed) { applyBoosterAt(cell); return; }
     const st = board.st, t = st.tiles[cell.r][cell.c];
@@ -1467,10 +1529,10 @@
 
   /* ---------------- Подсказка ---------------- */
   let hintTimer = null, hintEls = [];
-  function clearHint() { clearTimeout(hintTimer); hintEls.forEach((el) => el.classList.remove('hint')); hintEls = []; }
+  function clearHint() { clearTimeout(hintTimer); hintEls.forEach((el) => { el.classList.remove('hint', 'hint-move', 'hint-to'); el.style.removeProperty('--hx'); el.style.removeProperty('--hy'); }); hintEls = []; }
   function scheduleHint() {
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(showHint, board.level <= 3 ? 3500 : 6000);
+    hintTimer = setTimeout(showHint, board.level <= 3 ? 3500 : 4500);
   }
   function showHint() {
     if (!canAct()) { scheduleHint(); return; }
@@ -1479,6 +1541,12 @@
     const cells = h.tap ? [h.tap] : [h.a, h.b];
     hintEls = cells.map(tileEl).filter(Boolean);
     hintEls.forEach((el) => el.classList.add('hint'));
+    // первая фишка покачивается в сторону второй — видно, куда вести
+    if (!h.tap && hintEls.length === 2) {
+      const step = (board.cell + board.gap) * 0.22;
+      hintEls[0].style.setProperty('--hx', (h.b.c - h.a.c) * step + 'px'); hintEls[0].style.setProperty('--hy', (h.b.r - h.a.r) * step + 'px');
+      hintEls[0].classList.add('hint-move'); hintEls[1].classList.add('hint-to');
+    }
   }
 
   /* ---------------- Бустеры в игре ---------------- */
@@ -1616,12 +1684,12 @@
     clearHint(); clearSelection(); hideCoach();
     Sound.goal(); haptic('success');
     showBanner('Цель выполнена!', true);
-    await wait(1000);
+    await wait(650);
     if (board.arena) { finishArena(); return; }
     const hasSpecial = () => board.st && board.st.tiles.some((row) => row.some((t) => t && t.s));
     if (hasSpecial()) {
       showBanner('ФРУКТОВЫЙ ВЗРЫВ!', true);
-      await wait(600);
+      await wait(350);
       for (let i = 0; i < 5 && board.st; i++) {
         const steps = E.detonateAll(board.st);
         if (!steps) break;
@@ -1629,7 +1697,7 @@
       }
       collectTurnStats();
     }
-    await wait(250);
+    await wait(150);
     finishLevel();
   }
   let serverSettings = { maintenanceMode: false, doubleRewards: false, globalGift: null };
@@ -1698,7 +1766,7 @@
     Sound.win();
     rainConfetti(60 + r.stars * 30);
     for (let i = 1; i <= r.stars; i++) {
-      setTimeout(() => { $('rs' + i).classList.add('on'); Sound.star(i - 1); haptic('heavy'); const rc = $('rs' + i).getBoundingClientRect(); burstConfetti(rc.left + rc.width / 2, rc.top + rc.height / 2, 18); }, 300 + i * 320);
+      setTimeout(() => { $('rs' + i).classList.add('on'); Sound.star(i - 1); haptic('heavy'); const rc = $('rs' + i).getBoundingClientRect(); burstConfetti(rc.left + rc.width / 2, rc.top + rc.height / 2, 18); }, -70 + i * 220);
     }
   }
   $('btnNext').addEventListener('click', () => afterResult(() => {
@@ -2417,6 +2485,7 @@
     const r = await api(`/api/arena/${kind}/start`, { method: 'POST', body: { telegram_id: playerId, id: duelId } });
     if (!r.ok) { showToast('⚠️ ' + ((r.data && r.data.error) || 'Ошибка')); return; }
     board.arena = { kind, duelId, opponent: duelId && (arenaDuels || []).find((d) => d.id === duelId) };
+    board.moveCap = 0; // в арене лимита нет — считается число ходов
     board.level = 0;
     board.cfg = E.levelConfig(r.data.tpl);
     board.run = { id: r.data.runId, log: [] };
@@ -3055,7 +3124,11 @@
       const r = o.target.getBoundingClientRect();
       if (r.top > window.innerHeight * 0.5) bubble.style.bottom = (window.innerHeight - r.top + 30) + 'px';
       else bubble.style.top = (r.bottom + 34) + 'px';
-    } else if (o.pos === 'bottom' && !((o.hand && Math.max(o.hand.from.y, o.hand.to.y) > window.innerHeight * 0.55) || (o.tap && o.tap.y > window.innerHeight * 0.55))) bubble.style.bottom = 'calc(var(--safe-bottom) + 120px)';
+    } else if (currentScreen === 'screenGame' && board.el.offsetParent) {
+      // На уровне пузырь никогда не ложится на поле: ставим его в свободную полосу под полем, а если её нет — над полем
+      const br = board.el.getBoundingClientRect(), under = window.innerHeight - br.bottom;
+      if (under >= 170) bubble.style.top = (br.bottom + 34) + 'px'; else bubble.style.bottom = (window.innerHeight - $('goalsBar').getBoundingClientRect().top + 12) + 'px';
+    } else if (o.pos === 'bottom') bubble.style.bottom = 'calc(var(--safe-bottom) + 120px)';
     else bubble.style.top = 'calc(var(--safe-top) + 64px)';
     const btn = $('coachBtn');
     btn.classList.toggle('hidden', !o.btn);
@@ -3108,7 +3181,7 @@
     if (!board.st) return;
     if (board.level === 1 && !state.tips.swap) {
       state.tips.swap = true; saveState();
-      showCoach({ pos: 'bottom', text: 'Отлично! 🎉 Цель уровня — вверху. <b>Ходы не ограничены</b>, но чем меньше ходов, тем больше ⭐!', btn: 'Понятно', autoHide: 7000 });
+      showCoach({ pos: 'bottom', text: 'Отлично! 🎉 Цель уровня — вверху. Чем меньше ходов потратишь, тем больше ⭐!', btn: 'Понятно', autoHide: 7000 });
       return;
     }
     if (board.createdSpecial && !state.tips.special) {

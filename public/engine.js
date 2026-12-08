@@ -120,6 +120,8 @@
           cfg.locks = Math.min(12, 3 + Math.floor((n - 15) / 5));
           if (n === 15) cfg.newMechanic = 'lock';
         }
+        // лёд и цепи вместе на сложном уровне — самая вязкая комбинация: цепей вдвое меньше
+        if (cfg.hard && cfg.ice && cfg.locks) cfg.locks = Math.ceil(cfg.locks / 2);
         if (cfg.hard) cfg.goals.forEach((g) => { if (g.target) g.target = Math.round(g.target * 1.2); });
       }
     }
@@ -238,7 +240,12 @@
     let est = 0;
     for (const g of st.goals) {
       if (g.type === 'collect') est = Math.max(est, g.target * st.colors / perMove);
-      else if (g.type === 'ice') est = Math.max(est, g.target * 0.95 + 4);
+      else if (g.type === 'ice') {
+        // двойной лёд снимается двумя совпадениями — считаем слои, а не клетки
+        let layers = 0;
+        for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) layers += st.ice[r][c];
+        est = Math.max(est, layers * 0.95 + 4);
+      }
       else if (g.type === 'box') {
         let hp = 0;
         for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) hp += st.box[r][c];
@@ -246,8 +253,10 @@
       } else if (g.type === 'ingredient') est = Math.max(est, g.target * S * 0.5 + 3);
       else if (g.type === 'score') est = Math.max(est, g.target / 150);
     }
+    // цепи на ледяных уровнях заметно удлиняют добивание последних клеток
+    if (cfg && cfg.locks && st.goals.some((g) => g.type === 'ice')) est += cfg.locks * 0.8;
     if (st.colors >= 6) est *= 1.3;
-    let par = Math.max(6, Math.round(est * 1.15));
+    let par = Math.max(6, Math.round(est));
     if (cfg && cfg.hard) par = Math.round(par * 1.1);
     return par;
   }

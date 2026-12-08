@@ -129,19 +129,19 @@
     <section id="screenGame" class="screen">
       <div class="game-top">
         <button class="round-btn" id="btnPause" aria-label="Пауза">⏸</button>
-        <div class="game-level"><small>УРОВЕНЬ</small><b id="gameLevelNum">1</b></div>
-        <div class="moves-box">
-          <div class="moves-row"><small>ХОДЫ</small><b id="movesValue">0</b></div>
+        <div class="game-level"><small>Уровень</small><b id="gameLevelNum">1</b></div>
+        <div class="moves-box" id="movesBox">
+          <div class="moves-row"><b id="movesValue">0</b><small id="movesLabel">Осталось ходов</small></div>
           <div class="star-meter">
             <div class="star-meter-fill" id="starMeterFill"></div>
             <span class="sm-star" id="smStar1">★</span><span class="sm-star" id="smStar2">★</span><span class="sm-star" id="smStar3">★</span>
           </div>
           <small class="star-hint" id="starHint"></small>
         </div>
-        <div class="game-score"><small>ОЧКИ</small><b id="scoreValue">0</b></div>
+        <div class="game-score hidden"><small>ОЧКИ</small><b id="scoreValue">0</b></div>
       </div>
-      <div class="goals-bar" id="goalsBar"></div>
       <div class="board-area" id="boardArea">
+        <div class="goals-bar" id="goalsBar"></div>
         <div id="board" class="board"></div>
       </div>
       <div class="legendary-bar hidden" id="legendaryBar"></div>

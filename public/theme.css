@@ -193,3 +193,94 @@ body.rift .app-bg::after { display: none; }
 .sp-rh .ti::before, .sp-rv .ti::before { top: auto; bottom: -8%; right: -6%; width: 46%; height: 46%; display: grid; place-items: center; border-radius: 50%; background: #ff6a3d; border: 2px solid #fff; color: #fff; font-size: 34%; font-weight: 900; line-height: 1; filter: none; box-shadow: 0 2px 3px rgba(0,0,0,.35); }
 .sp-rh .ti::before { content: '↔'; } .sp-rv .ti::before { content: '↕'; }
 .sp-bomb .ti::before { top: auto; bottom: -8%; right: -6%; width: 48%; height: 48%; }
+
+/* =====================================================================
+   Разбор критиков, партия А — экран уровня
+   ===================================================================== */
+/* верхняя строка на сетке: пауза и уровень слева, остаток ходов — главный блок */
+.game-top { display: grid; grid-template-columns: 44px auto 1fr; gap: 8px; padding: 2px 12px 8px; align-items: stretch; }
+.game-top .round-btn { width: 44px; height: 44px; align-self: center; }
+.game-level { min-width: 62px; justify-content: center; border-radius: 16px; padding: 4px 10px; }
+.game-level small, .moves-row small { font-size: 12px; letter-spacing: 0; color: rgba(255,255,255,.92); }
+.game-level b { font-size: 22px; }
+.moves-box { padding: 5px 12px 6px; border-radius: 16px; }
+.moves-row { align-items: baseline; gap: 8px; }
+.moves-row b { font-size: 28px; line-height: 1; font-weight: 1000; min-width: 1.2em; }
+.moves-box.warn { border-color: #ffe27a; animation: moves-warn 1s ease-in-out infinite; }
+.moves-box.warn .moves-row b { color: #ffe27a; }
+@keyframes moves-warn { 50% { transform: scale(1.03); } }
+.star-meter { margin: 5px 8px 3px 0; }
+.star-hint { font-size: 12px; color: rgba(255,255,255,.92); overflow: visible; text-overflow: clip; }
+.star-hint.warn { color: #ffe27a; }
+
+/* цели стоят над самым полем, крупные */
+.board-area { flex-direction: column; gap: 12px; }
+.goals-bar { padding: 0; gap: 10px; }
+.goal-chip { padding: 7px 16px 7px 10px; border-radius: 18px; font-size: 24px; }
+.goal-chip .g-ico { font-size: 34px; }
+.mini-box { display: inline-block; width: 1em; height: 1em; vertical-align: -0.16em; border-radius: 16%; background: repeating-linear-gradient(0deg, #b9793c 0 22%, #a0632b 22% 25%), #a0632b; border: 2px solid #6d3f16; }
+.game-banner { top: 15%; text-shadow: 0 4px 0 #103f8e, 0 8px 18px rgba(6,30,84,.6); }
+.game-banner.gold { color: #ffe27a; text-shadow: 0 4px 0 #a34d00, 0 8px 18px rgba(6,30,84,.6); }
+.booster-bar { padding-top: 12px; }
+
+/* плашка светлее фрукта: силуэт читается по форме, цвет — подсказка, а не единственный признак */
+.c0 { --c1: #ffd9de; --c2: #ff9aa6; } .c1 { --c1: #fff8cf; --c2: #ffe680; } .c2 { --c1: #f0dcff; --c2: #d2a6f5; }
+.c3 { --c1: #d9f0ff; --c2: #9fd0f7; } .c4 { --c1: #ffe9cf; --c2: #ffc98a; } .c5 { --c1: #dcf7df; --c2: #a5e3ac; }
+.c0 .gem, .c1 .gem, .c2 .gem, .c3 .gem, .c4 .gem, .c5 .gem { opacity: 1; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), inset 0 2px 0 rgba(255,255,255,.7), 0 2px 3px rgba(0,0,0,.3); }
+.emo { filter: drop-shadow(0 2px 1.5px rgba(0,0,0,.45)); }
+.c-ing .gem { background: radial-gradient(circle at 50% 38%, #8a5a34, #5c3516 85%); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 0 10px rgba(255,210,63,.7); }
+.c-ing .ti::after { font-size: calc(var(--emo, 26px) * .42); bottom: -6%; right: 0; }
+
+/* спец-фишки: значок привязан к размеру клетки */
+.sp-rh .ti::before, .sp-rv .ti::before { width: 58%; height: 58%; bottom: -10%; right: -8%; font-size: calc(var(--emo, 26px) * .5); }
+.sp-bomb .emo { visibility: hidden; }
+.sp-bomb .ti::before { top: 11%; left: 11%; right: auto; bottom: auto; width: 78%; height: 78%; filter: drop-shadow(0 3px 2px rgba(0,0,0,.4)); }
+
+/* лёд — голубая заливка, как куб в цели; цепи — диагональные звенья и замок */
+.ice { border: 0; border-radius: 20%; background: linear-gradient(135deg, rgba(255,255,255,.75) 0 12%, rgba(120,200,255,.55) 12% 46%, rgba(255,255,255,.5) 46% 54%, rgba(120,200,255,.55) 54%); box-shadow: inset 0 0 0 2px rgba(235,250,255,.9); }
+.ice.l2 { border-width: 0; background: linear-gradient(135deg, rgba(255,255,255,.9) 0 14%, rgba(90,180,250,.8) 14% 46%, rgba(255,255,255,.7) 46% 54%, rgba(90,180,250,.8) 54%); box-shadow: inset 0 0 0 3px #fff; }
+.lock-ov { border: 0; border-radius: 20%; background: repeating-linear-gradient(45deg, transparent 0 34%, rgba(70,78,92,.92) 34% 40%, rgba(190,198,210,.95) 40% 44%, transparent 44% 100%), repeating-linear-gradient(-45deg, transparent 0 34%, rgba(70,78,92,.92) 34% 40%, rgba(190,198,210,.95) 40% 44%, transparent 44% 100%); }
+.lock-ov::after { content: ''; font-size: 0; width: 46%; height: 46%; right: auto; left: 27%; bottom: -8%; background: url(emo/1f512.webp) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+
+/* отклик на касание, подсказка с направлением, приземление */
+.ti.pressed { transform: scale(.92); transition: transform 60ms ease-out; }
+.tile.hint .ti { animation: none; }
+.tile.hint-move .ti { animation: hint-nudge 1.3s ease-in-out infinite; }
+@keyframes hint-nudge { 0%, 30%, 100% { transform: none; } 55% { transform: translate(var(--hx, 0), var(--hy, 0)) scale(1.06); } 80% { transform: none; } }
+.tile.hint-to .gem, .tile.hint:not(.hint-move):not(.hint-to) .gem { animation: hint-ring 1.3s ease-in-out infinite; }
+@keyframes hint-ring { 0%, 100% { box-shadow: 0 0 0 3px #fff; } 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px rgba(255,255,255,.35); } }
+@keyframes tile-land { 0% { transform: scale(1.06, .94); } 100% { transform: none; } }
+@keyframes tile-land-hard { 0% { transform: scale(1.14, .84) translateY(6%); } 55% { transform: scale(.96, 1.05); } 100% { transform: none; } }
+.ti.land { animation: tile-land .18s cubic-bezier(.3,1.6,.4,1); }
+.ti.land-hard { animation: tile-land-hard .18s cubic-bezier(.3,1.6,.4,1); }
+.ti.drop-in { animation: tile-drop .26s cubic-bezier(.5,0,.8,.5) both; }
+@keyframes tile-drop { from { transform: translateY(-140%); opacity: 0; } 20% { opacity: 1; } to { transform: none; } }
+.tile.born .ti { animation: tile-born2 .22s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tile-born2 { from { transform: scale(1.5); } }
+
+/* тряска трёх уровней, луч ракеты растёт от центра, очки в цветах темы */
+.board.shake-s { animation: shake-s .2s ease; }
+.board.shake { animation: shake-m .32s ease; }
+.board.shake-l { animation: shake-l .42s ease; }
+@keyframes shake-s { 30% { transform: translate(-3px, 1px); } 70% { transform: translate(2px, -1px); } }
+@keyframes shake-m { 15% { transform: translate(-7px, 3px); } 35% { transform: translate(6px, -3px); } 55% { transform: translate(-4px, -2px); } 80% { transform: translate(2px, 1px); } }
+@keyframes shake-l { 12% { transform: translate(-10px, 4px); } 30% { transform: translate(9px, -4px); } 48% { transform: translate(-7px, -3px); } 66% { transform: translate(5px, 2px); } 85% { transform: translate(-2px, -1px); } }
+@keyframes beam { from { opacity: 1; transform: scale(0, .5); } 45% { opacity: 1; transform: scale(1, 1); } to { opacity: 0; transform: scale(1, 1.3); } }
+@keyframes beam-v { from { opacity: 1; transform: scale(.5, 0); } 45% { opacity: 1; transform: scale(1, 1); } to { opacity: 0; transform: scale(1.3, 1); } }
+.fx-score { text-shadow: 0 2px 0 #103f8e, 0 0 6px rgba(6,30,84,.7); animation: score-rise2 .7s ease-out forwards; }
+.fx-score.hot { color: #ffc93c; }
+@keyframes score-rise2 { 0% { transform: translate(-50%, -50%) scale(.6); } 15% { transform: translate(-50%, -50%) scale(1.25); } 100% { transform: translate(-50%, -170%) scale(1); opacity: 0; } }
+
+/* обучение: значок пузыря не ловит касания и не уезжает вбок */
+.coach-bubble::before { pointer-events: none; animation: coach-bob 1.5s ease-in-out infinite; }
+@keyframes coach-bob { 0%, 100% { transform: translateX(-50%); } 50% { transform: translateX(-50%) translateY(-4px); } }
+
+/* окна закрываются коротким уходом */
+.overlay.closing { animation: fade-out .14s ease forwards; pointer-events: none; }
+.overlay.closing .card { transform: scale(.92); opacity: 0; transition: transform .14s ease, opacity .14s ease; }
+@keyframes fade-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .board.shake, .board.shake-s, .board.shake-l, .board.shake-big, .moves-box.warn, .tile.hint-move .ti, .tile.hint-to .gem, .ti.drop-in { animation: none !important; }
+  .fx-flash, .fx-nuke-flash { display: none; }
+}
