@@ -107,6 +107,14 @@
   F.shuffle = ico(`<g fill="none" stroke="#123a63" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"><path d="M14 40h22c26 0 30 48 56 48h8M14 88h22c10 0 16-6 21-14M100 40h-8c-8 0-14 4-19 10"/></g><g fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M14 40h22c26 0 30 48 56 48h8M14 88h22c10 0 16-6 21-14M100 40h-8c-8 0-14 4-19 10"/></g><g fill="#fff" stroke="#123a63" stroke-width="5" stroke-linejoin="round"><path d="M96 22l24 18-24 18Z"/><path d="M96 70l24 18-24 18Z"/></g>`);
   F.pause = ico(`<g fill="#fff" stroke="#123a63" stroke-width="6"><rect x="30" y="24" width="26" height="80" rx="10"/><rect x="72" y="24" width="26" height="80" rx="10"/></g>`);
   F.sound = ico(`<path d="M18 48h22l30-24v80L40 80H18Z" fill="#fff" stroke="#123a63" stroke-width="6" stroke-linejoin="round"/><path d="M86 44c10 10 10 30 0 40M98 30c18 18 18 50 0 68" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/>`);
+  const nav = (inner) => ico(`<g fill="#fff" stroke="#123a63" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${inner}</g>`);
+  F.navHome = nav(`<path d="M14 62L64 16l50 46"/><path d="M28 56v54h28V78h16v32h28V56L64 24Z"/>`);
+  F.navMap = nav(`<path d="M12 28l34-12 36 12 34-12v84l-34 12-36-12-34 12Z"/><path d="M46 16v84M82 28v84" fill="none"/>`);
+  F.navShop = nav(`<path d="M24 46h80l-8 66H32Z"/><path d="M44 52V38a20 20 0 0 1 40 0v14" fill="none"/>`);
+  F.navTop = nav(`<path d="M38 14h52v30a26 26 0 0 1-52 0Z"/><path d="M38 22H16c0 20 8 30 24 32M90 22h22c0 20-8 30-24 32" fill="none"/><path d="M56 70h16v20H56Z"/><path d="M38 90h52v20H38Z"/>`);
+  F.navSet = nav(`<path d="M54 10h20l4 16 10 6 16-6 10 18-12 12v12l12 12-10 18-16-6-10 6-4 16H54l-4-16-10-6-16 6-10-18 12-12V56L14 44l10-18 16 6 10-6Z"/><circle cx="64" cy="62" r="16" fill="#123a63"/>`);
+  F.gift = ico(`<rect x="14" y="52" width="100" height="62" rx="10" fill="#ff5a6e" stroke="#8f0f24" stroke-width="6"/><rect x="8" y="36" width="112" height="26" rx="9" fill="#ff8a7a" stroke="#8f0f24" stroke-width="6"/><rect x="54" y="36" width="20" height="78" fill="#ffd23c" stroke="#8f0f24" stroke-width="5"/><path d="M64 36C50 10 22 14 30 30c4 8 20 6 34 6Zm0 0c14-26 42-22 34-6-4 8-20 6-34 6Z" fill="#ffd23c" stroke="#8f0f24" stroke-width="6" stroke-linejoin="round"/>`);
+  F.check = ico(`<circle cx="64" cy="64" r="54" fill="#45c95a" stroke="#fff" stroke-width="8"/><path d="M36 66l20 20 38-42" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
   F.lockIco = ico(`<path d="M40 58V44a24 24 0 0 1 48 0v14" stroke="#5a7391" stroke-width="12" fill="none"/><rect x="26" y="56" width="76" height="58" rx="14" fill="#8fa5bd" stroke="#5a7391" stroke-width="6"/><circle cx="64" cy="82" r="8" fill="#5a7391"/>`);
 
   // Фон: небо, облака, холмы сада. Рисуется один раз под размер экрана.
