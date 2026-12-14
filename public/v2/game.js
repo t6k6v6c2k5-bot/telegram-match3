@@ -23,6 +23,31 @@
   window.addEventListener('pointerdown', Snd.unlock, { passive: true });
   $('btnSound').classList.toggle('off', !Snd.on);
   $('btnSound').onclick = () => { $('btnSound').classList.toggle('off', !Snd.toggle()); Snd.play('click'); };
+  const svgUrl = (k) => `url("data:image/svg+xml,${encodeURIComponent(Art.svg[k])}")`;
+  document.querySelectorAll('.ic.heart').forEach((el) => { el.style.backgroundImage = svgUrl('heart'); });
+  document.querySelectorAll('.ic.coin').forEach((el) => { el.style.backgroundImage = svgUrl('coin'); });
+  const iconBtn = (id, k) => { $(id).style.background = `${svgUrl(k)} center/28px no-repeat, linear-gradient(#1d5a94, #123a63)`; $(id).textContent = ''; };
+  iconBtn('btnPause', 'pause'); iconBtn('btnSound', 'sound');
+  document.documentElement.style.setProperty('--lock', svgUrl('lockIco'));
+
+  /* ---------- Кошелёк: монеты, жизни, бустеры (пока хранятся на устройстве) ---------- */
+  const MAX_LIVES = 5, LIFE_MS = 20 * 60000, PRICE = { hammer: 80, rocket: 120, shuffle: 60 };
+  const W = store.get('wallet', null) || { coins: 100, lives: MAX_LIVES, lifeAt: 0, boost: { hammer: 2, rocket: 1, shuffle: 2 } };
+  const saveW = () => store.set('wallet', W);
+  function tickLives() {
+    if (W.lives >= MAX_LIVES) { W.lifeAt = 0; return; }
+    if (!W.lifeAt) W.lifeAt = Date.now() + LIFE_MS;
+    while (W.lives < MAX_LIVES && Date.now() >= W.lifeAt) { W.lives++; W.lifeAt = W.lives < MAX_LIVES ? W.lifeAt + LIFE_MS : 0; }
+    saveW();
+  }
+  function refreshWallet() {
+    tickLives();
+    $('livesNum').textContent = W.lives; $('coinsNum').textContent = W.coins;
+    const left = W.lifeAt ? Math.max(0, W.lifeAt - Date.now()) : 0;
+    $('livesTimer').textContent = W.lives >= MAX_LIVES ? 'полные' : `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+    document.querySelectorAll('.boost').forEach((b) => { const k = b.dataset.kind, n = W.boost[k] || 0; b.querySelector('i').style.backgroundImage = svgUrl(k === 'rocket' ? 'cross' : k); b.querySelector('b').textContent = n > 0 ? n : PRICE[k]; b.classList.toggle('buy', n <= 0); });
+  }
+  setInterval(() => { if (!$('map').hidden) refreshWallet(); }, 1000);
 
   /* ---------- Движок отрисовки ---------- */
   const app = new P.Application();
@@ -42,7 +67,7 @@
   shaker.addChild(panel, underL, tileL, overL, maskG, fxL);
   tileL.mask = maskG;
 
-  let st = null, cfg = null, level = store.get('level', 1), cap = 0, busy = false, over = false;
+  let st = null, cfg = null, level = store.get('level', 1), cap = 0, busy = false, over = false, armed = null;
   let cell = 48, bx = 0, by = 0, S = 8;
   const sprites = new Map();                     // id фишки -> контейнер
   let iceS = [], boxS = [], lockS = [];
@@ -57,7 +82,7 @@
   }
   function layout() {
     const w = app.screen.width, h = app.screen.height;
-    const top = $('hud').getBoundingClientRect().bottom + 14, bottom = h - $('bar').getBoundingClientRect().top + 14;
+    const top = $('progress').getBoundingClientRect().bottom + 16, bottom = h - $('bar').getBoundingClientRect().top + 14;
     cell = Math.floor(Math.min((w - 28) / S, (h - top - bottom - 20) / S, 72));
     bx = Math.round((w - cell * S) / 2); by = Math.round(top + (h - top - bottom - cell * S) / 2);
     const pad = 10, W = cell * S;
@@ -237,7 +262,8 @@
 
   /* ---------- Уровень ---------- */
   function startLevel(n) {
-    level = n; over = false; busy = false;
+    level = n; over = false; busy = false; armed = null;
+    $('map').hidden = true; $('ui').hidden = false; world.visible = true; refreshWallet();
     cfg = E.levelConfig(n); st = E.createBoard(cfg); S = st.size;
     cap = Math.round(st.par * (n <= 4 ? 3 : 2));
     layout(); buildBoard(); buildHud();
@@ -245,7 +271,11 @@
     sprites.forEach((node) => { const ty = node.y; node.y = ty - cell * (S + 2); G.to(node, { y: ty, duration: .5, delay: (node.x - bx) / cell * .03 + (S - (ty - by) / cell) * .03, ease: 'bounce.out' }); });
     [...underL.children, ...overL.children].forEach((sp) => G.from(sp, { alpha: 0, duration: .4 }));
     armHint();
+    const TIPS = { swap: 'Проведи по фрукту, чтобы поменять его с соседним. Собери три одинаковых в ряд!', special: 'Четыре в ряд — ракета, пять — радужная фишка. Нажми на бонус, чтобы взорвать его.', ice: 'Лёд тает, когда на нём собирают ряд.', ingredient: 'Доведи золотой жёлудь до нижнего ряда.', box: 'Ящики ломаются, когда рядом собирают ряд.', lock: 'Фрукт в цепях не двигается. Собери с ним ряд, чтобы освободить.' };
+    const tip = cfg.newMechanic && !store.get('tip.' + cfg.newMechanic, false) ? TIPS[cfg.newMechanic] : null;
+    $('tip').hidden = !tip; if (tip) $('tip').textContent = tip;
   }
+  function hideTip() { if (!$('tip').hidden) { $('tip').hidden = true; store.set('tip.' + cfg.newMechanic, true); } }
   async function afterMove() {
     refreshHud();
     if (E.isComplete(st)) return win();
@@ -261,23 +291,26 @@
     const stars = E.computeStars(st.moves, st.par);
     if (level >= store.get('level', 1)) store.set('level', level + 1);
     const best = store.get('stars', {}); if ((best[level] || 0) < stars) { best[level] = stars; store.set('stars', best); }
+    const reward = 20 + stars * 10; W.coins += reward; saveW(); st.reward = reward;
     Snd.play('win', 1, .8); haptic('ok');
     for (let i = 0; i < 26; i++) G.delayedCall(Math.random() * .8, () => burst(Math.random() * app.screen.width, by + Math.random() * cell * S, tint(Math.floor(Math.random() * 6)), 6, 2));
     showCard(true, stars);
   }
-  function lose() { over = true; busy = true; clearHint(); Snd.play('lose', 1, .8); haptic('heavy'); showCard(false, 0); }
+  function lose() { over = true; busy = true; clearHint(); tickLives(); if (W.lives > 0) { W.lives--; if (!W.lifeAt) W.lifeAt = Date.now() + LIFE_MS; saveW(); } Snd.play('lose', 1, .8); haptic('heavy'); showCard(false, 0); }
   function showCard(won, stars) {
     $('card').classList.toggle('lose', !won);
     $('cardTitle').textContent = won ? 'Победа!' : 'Ходы закончились';
     $('cardText').textContent = won ? `Уровень ${level} пройден · ${st.score} очков` : 'Совсем чуть-чуть не хватило. Попробуем ещё раз?';
     $('cardGoals').innerHTML = won ? '' : st.goals.filter((g) => g.count < g.target).map((g) => `<div class="goal">${goalIcon(g) || '<div class="txt">★</div>'}<b>${g.target - g.count}</b></div>`).join('');
     document.querySelectorAll('#stars i').forEach((el, i) => { el.classList.remove('on'); el.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(i < stars ? Art.svg.star : Art.svg.starOff)}")`; el.style.animationDelay = (.35 + i * .28) + 's'; });
-    $('btnMain').textContent = won ? 'Дальше' : 'Ещё раз';
-    $('btnAlt').hidden = !won;
+    $('btnMain').textContent = won ? 'Дальше' : (W.lives > 0 ? 'Ещё раз' : 'На карту');
+    $('btnAlt').hidden = !(won || W.lives > 0);
+    $('cardReward').hidden = !won; if (won) $('cardReward').querySelector('b').textContent = '+' + st.reward;
+    if (!won) $('cardText').textContent = W.lives > 0 ? `Совсем чуть-чуть не хватило. Осталось жизней: ${W.lives}` : 'Жизни закончились. Новая появится через 20 минут.';
     $('veil').hidden = false;
     if (won) { void $('stars').offsetWidth; document.querySelectorAll('#stars i').forEach((el, i) => { el.classList.add('on'); if (i < stars) G.delayedCall(.35 + i * .28, () => Snd.play('star', 1 + i * .12, .7)); }); }
-    $('btnMain').onclick = () => { Snd.play('click'); $('veil').hidden = true; startLevel(won ? level + 1 : level); };
-    $('btnAlt').onclick = () => { Snd.play('click'); $('veil').hidden = true; startLevel(level); };
+    $('btnMain').onclick = () => { Snd.play('click'); $('veil').hidden = true; if (!won && W.lives <= 0) return showMap(); startLevel(won ? level + 1 : level); };
+    $('btnAlt').onclick = () => { Snd.play('click'); $('veil').hidden = true; showMap(); };
   }
 
   /* ---------- Подсказка ---------- */
@@ -297,13 +330,38 @@
   const cellAt = (x, y) => { const c = Math.floor((x - bx) / cell), r = Math.floor((y - by) / cell); return r >= 0 && c >= 0 && r < S && c < S ? { r, c } : null; };
   async function doSwap(a, b) {
     if (busy || over) return;
-    busy = true; clearHint();
+    busy = true; clearHint(); hideTip();
     const res = E.trySwap(st, a, b);
     if (!res.valid) { if (res.swapStep) await playSwap(res.swapStep, true); else { const t = st.tiles[a.r][a.c], n = t && sprites.get(t.id); if (n) G.fromTo(n, { x: n.x - 5 }, { x: X(a.c), duration: .3, ease: 'elastic.out(1.5, .2)' }); Snd.play('nope', 1, .6); await wait(.15); } busy = false; armHint(); return; }
     await playSteps(res.steps); busy = false; afterMove();
   }
+  async function useBoost(kind, p) {
+    if (busy || over) return;
+    busy = true; clearHint(); hideTip();
+    const res = E.useBooster(st, kind, p ? p.r : 0, p ? p.c : 0);
+    setArmed(null);
+    if (res.valid) { W.boost[kind]--; saveW(); refreshWallet(); Snd.play('special'); haptic('medium'); if (p) { ring(X(p.c), Y(p.r), 0xffd23c, 3); } await playSteps(res.steps); }
+    busy = false; if (res.valid) afterMove(); else armHint();
+  }
+  function setArmed(k) { armed = k; document.querySelectorAll('.boost').forEach((b) => b.classList.toggle('armed', b.dataset.kind === k)); $('tip').hidden = !k; if (k) $('tip').textContent = k === 'hammer' ? 'Выбери фишку или ящик — молоток его разобьёт.' : 'Выбери клетку — крест очистит её ряд и столбец.'; }
+  document.querySelectorAll('.boost').forEach((b) => { b.onclick = () => {
+    if (busy || over) return;
+    const k = b.dataset.kind; Snd.play('click');
+    if (armed === k) return setArmed(null);
+    if ((W.boost[k] || 0) <= 0) { if (W.coins < PRICE[k]) { floatText(app.screen.width / 2, by + cell * S / 2, 'Не хватает монет', false); return; } W.coins -= PRICE[k]; W.boost[k] = 1; saveW(); refreshWallet(); }
+    if (k === 'shuffle') return useBoost('shuffle', null);
+    setArmed(k);
+  }; });
+  $('btnPause').onclick = () => {
+    if (over) return; Snd.play('click');
+    $('card').classList.add('lose'); $('cardTitle').textContent = 'Пауза'; $('cardText').textContent = 'Если выйти сейчас, жизнь сгорит.'; $('cardGoals').innerHTML = ''; $('cardReward').hidden = true;
+    $('btnMain').textContent = 'Продолжить'; $('btnAlt').hidden = false; $('btnAlt').textContent = 'Выйти на карту'; $('veil').hidden = false;
+    $('btnMain').onclick = () => { $('veil').hidden = true; $('btnAlt').textContent = 'На карту'; };
+    $('btnAlt').onclick = () => { $('veil').hidden = true; $('btnAlt').textContent = 'На карту'; over = true; clearHint(); tickLives(); if (st.moves > 0 && W.lives > 0) { W.lives--; if (!W.lifeAt) W.lifeAt = Date.now() + LIFE_MS; saveW(); } showMap(); };
+  };
   async function doTap(p) {
     if (busy || over) return;
+    if (armed) return useBoost(armed, p);
     const t = st.tiles[p.r][p.c];
     if (!t || !t.s) return;
     busy = true; clearHint();
@@ -311,9 +369,9 @@
     if (res.valid) await playSteps(res.steps);
     busy = false; if (res.valid) afterMove(); else armHint();
   }
-  app.canvas.addEventListener('pointerdown', (e) => { const p = cellAt(e.clientX, e.clientY); if (!p || busy || over) { down = null; return; } down = { p, x: e.clientX, y: e.clientY, moved: false }; const t = st.tiles[p.r][p.c], n = t && sprites.get(t.id); if (n && E.isMovable(st, p.r, p.c)) { G.to(n.scale, { x: 1.12, y: 1.12, duration: .1 }); down.node = n; } });
+  app.canvas.addEventListener('pointerdown', (e) => { const p = cellAt(e.clientX, e.clientY); if (!p || busy || over || !st) { down = null; return; } if (armed) { down = { p, x: e.clientX, y: e.clientY, moved: false }; return; } down = { p, x: e.clientX, y: e.clientY, moved: false }; const t = st.tiles[p.r][p.c], n = t && sprites.get(t.id); if (n && E.isMovable(st, p.r, p.c)) { G.to(n.scale, { x: 1.12, y: 1.12, duration: .1 }); down.node = n; } });
   app.canvas.addEventListener('pointermove', (e) => {
-    if (!down || down.moved) return;
+    if (!down || down.moved || armed) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < cell * .3) return;
     down.moved = true;
@@ -321,16 +379,49 @@
     const b = Math.abs(dx) > Math.abs(dy) ? { r: down.p.r, c: down.p.c + Math.sign(dx) } : { r: down.p.r + Math.sign(dy), c: down.p.c };
     doSwap(down.p, b);
   });
-  const up = () => { if (!down) return; if (down.node && !down.node.destroyed) G.to(down.node.scale, { x: 1, y: 1, duration: .1 }); if (!down.moved) doTap(down.p); down = null; };
+  const up = () => { if (!down) { return; } if (down.node && !down.node.destroyed) G.to(down.node.scale, { x: 1, y: 1, duration: .1 }); if (!down.moved) doTap(down.p); down = null; };
   app.canvas.addEventListener('pointerup', up); app.canvas.addEventListener('pointercancel', () => { down = null; });
+
+  /* ---------- Карта уровней ---------- */
+  const STEP = 92;
+  function showMap() {
+    $('ui').hidden = true; $('map').hidden = false; world.visible = false; $('tip').hidden = true;
+    refreshWallet();
+    const cur = store.get('level', 1), best = store.get('stars', {});
+    const total = Math.ceil((cur + 12) / 10) * 10, w = $('mapScroll').clientWidth, H = total * STEP + 260;
+    const xy = (n) => ({ x: w / 2 + Math.sin(n * .9) * w * .27, y: H - 150 - (n - 1) * STEP });
+    let html = '';
+    for (let ch = 0; ch < total / 10; ch++) {
+      const c = E.CHAPTERS[ch % E.CHAPTERS.length], top = xy(ch * 10 + 10).y - STEP / 2, bot = ch === 0 ? H : xy(ch * 10 + 1).y + STEP / 2;
+      html += `<div class="chap" style="top:${ch === total / 10 - 1 ? 0 : top}px;height:${bot - (ch === total / 10 - 1 ? 0 : top)}px;background:linear-gradient(${c.bg[1]},${c.bg[0]})"><h2>${c.name}</h2></div>`;
+    }
+    let d = '';
+    for (let n = 1; n <= total; n++) { const p = xy(n); d += (n === 1 ? 'M' : 'L') + p.x.toFixed(0) + ' ' + p.y.toFixed(0); }
+    html += `<svg class="road" width="${w}" height="${H}"><path d="${d}" fill="none" stroke="rgba(8,30,60,.35)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff6dc" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e8c98a" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round"/></svg>`;
+    const starUrl = svgUrl('star'), offUrl = svgUrl('starOff');
+    for (let n = 1; n <= total; n++) {
+      const p = xy(n), s = best[n] || 0, cls = n > cur ? 'locked' : n === cur ? 'cur' : '';
+      html += `<button class="node ${cls} ${n % 10 === 0 ? 'hard' : ''}" data-n="${n}" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px">${n}${n < cur ? `<span class="st">${[0, 1, 2].map((i) => `<i style='background-image:${i < s ? starUrl : offUrl}'></i>`).join('')}</span>` : ''}</button>`;
+    }
+    const path = $('path'); path.style.height = H + 'px'; path.innerHTML = html;
+    path.querySelectorAll('.node:not(.locked)').forEach((b) => { b.onclick = () => tryStart(parseInt(b.dataset.n, 10)); });
+    $('mapScroll').scrollTop = xy(cur).y - $('mapScroll').clientHeight * .55;
+    $('btnPlay').textContent = 'Играть · уровень ' + cur;
+    $('btnPlay').onclick = () => tryStart(cur);
+  }
+  function tryStart(n) {
+    Snd.unlock(); Snd.play('click'); tickLives();
+    if (W.lives <= 0) { $('btnPlay').textContent = 'Нет жизней — подожди ' + $('livesTimer').textContent; haptic('heavy'); return; }
+    startLevel(n);
+  }
 
   /* ---------- Запуск ---------- */
   let rz = null;
-  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(async () => { await drawBackground(); if (!st) return; layout(); sprites.forEach((n) => { G.killTweensOf(n); }); const pos = new Map(); for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) { const t = st.tiles[r][c]; if (t) pos.set(t.id, [r, c]); } buildBoard(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(async () => { await drawBackground(); if (!st || $('ui').hidden) { if (!$('map').hidden) showMap(); return; } layout(); sprites.forEach((n) => { G.killTweensOf(n); }); const pos = new Map(); for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) { const t = st.tiles[r][c]; if (t) pos.set(t.id, [r, c]); } buildBoard(); }, 150); });
   try { await document.fonts.load('900 20px Nunito'); } catch (e) { /* шрифт подгрузится позже */ }
   await drawBackground();
   const q = new URLSearchParams(location.search).get('level');
-  startLevel(q ? Math.max(1, parseInt(q, 10) || 1) : level);
+  if (q) startLevel(Math.max(1, parseInt(q, 10) || 1)); else showMap();
   $('splash').classList.add('gone'); setTimeout(() => $('splash').remove(), 500);
-  window.__fb2 = { get st() { return st; }, startLevel, doSwap, doTap, E, get busy() { return busy; }, get over() { return over; } };
+  window.__fb2 = { get st() { return st; }, startLevel, showMap, W, doSwap, doTap, E, get busy() { return busy; }, get over() { return over; } };
 })();

@@ -9,18 +9,32 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="ui">
+<div id="ui" hidden>
   <header id="hud">
     <div class="pill" id="levelPill"><span class="pill-label">Уровень</span><b id="levelNum">1</b></div>
     <div id="goals"></div>
     <div class="pill moves" id="movesPill"><span class="pill-label">Ходы</span><b id="movesNum">0</b></div>
   </header>
+  <div id="progress"><div id="starBar"><i id="starFill"></i><em style="left:33%"></em><em style="left:66%"></em></div><b id="scoreNum">0</b></div>
   <div id="combo"></div>
+  <div id="tip" hidden></div>
   <footer id="bar">
-    <div id="scoreBox"><span>Очки</span><b id="scoreNum">0</b></div>
-    <div id="starBar"><i id="starFill"></i><em style="left:33%"></em><em style="left:66%"></em></div>
-    <button id="btnSound" aria-label="Звук">🔊</button>
+    <button class="boost" data-kind="hammer" aria-label="Молоток"><i></i><b></b></button>
+    <button class="boost" data-kind="rocket" aria-label="Крест"><i></i><b></b></button>
+    <button class="boost" data-kind="shuffle" aria-label="Перемешать"><i></i><b></b></button>
+    <span class="grow"></span>
+    <button id="btnPause" class="round" aria-label="Пауза"></button>
   </footer>
+</div>
+<div id="map">
+  <header id="mapTop">
+    <div class="res" id="livesBox"><i class="ic heart"></i><b id="livesNum">5</b><small id="livesTimer"></small></div>
+    <div class="res" id="coinsBox"><i class="ic coin"></i><b id="coinsNum">0</b></div>
+    <span class="grow"></span>
+    <button id="btnSound" class="round" aria-label="Звук">🔊</button>
+  </header>
+  <div id="mapScroll"><div id="path"></div></div>
+  <footer id="mapBottom"><button id="btnPlay" class="btn">Играть</button></footer>
 </div>
 <div id="veil" hidden>
   <div id="card">
@@ -28,8 +42,9 @@
     <div id="stars"><i></i><i></i><i></i></div>
     <p id="cardText"></p>
     <div id="cardGoals"></div>
+    <div id="cardReward" hidden><i class="ic coin"></i><b></b></div>
     <button id="btnMain" class="btn">Дальше</button>
-    <button id="btnAlt" class="btn ghost">Ещё раз</button>
+    <button id="btnAlt" class="btn ghost">На карту</button>
   </div>
 </div>
 <div id="splash"><div class="logo">Fruit<br><span>Blitz</span></div><div class="bar"><i></i></div></div>
