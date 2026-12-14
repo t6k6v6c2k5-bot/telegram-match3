@@ -45,6 +45,18 @@ export class Game extends DurableObject {
     if (!process.env.BOT_TOKEN) {
       try { const sec = JSON.parse(fsShim.readFileSync(SECRETS, 'utf8')); if (sec.token) { process.env.BOT_TOKEN = sec.token; if (sec.admin && !process.env.ADMIN_ID) process.env.ADMIN_ID = sec.admin; } } catch (e) { /* ещё не настроено */ }
     }
+    // Админ не указан при настройке: им становится владелец, если в базе пока только он один.
+    // Выбор делается один раз и сохраняется — новые игроки на него уже не влияют.
+    if (process.env.BOT_TOKEN && !process.env.ADMIN_ID) {
+      try {
+        const ids = Object.keys(JSON.parse(fsShim.readFileSync('/data/players.json', 'utf8')));
+        if (ids.length === 1 && /^\d+$/.test(ids[0])) {
+          const sec = JSON.parse(fsShim.readFileSync(SECRETS, 'utf8'));
+          sec.admin = ids[0]; fsShim.writeFileSync(SECRETS, JSON.stringify(sec)); fsShim.flush();
+          process.env.ADMIN_ID = ids[0];
+        }
+      } catch (e) { /* игроков ещё нет */ }
+    }
     this.hookSecret = '';
     if (process.env.BOT_TOKEN || env.DEV === '1') this.start();
   }

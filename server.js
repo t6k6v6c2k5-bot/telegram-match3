@@ -575,7 +575,7 @@ growth = require('./growth.js')({ app, requireUser, requireAdmin, players, saveD
 
 // у API не бывает «страницы по умолчанию»: неизвестный адрес — это ошибка, а не index.html
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Не найдено' }));
-app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(players).length, uptime: typeof process.uptime === 'function' ? Math.round(process.uptime()) : 0 }));
+app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(players).length, admins: ADMIN_IDS.length, uptime: typeof process.uptime === 'function' ? Math.round(process.uptime()) : 0 }));
 app.get('*', sendIndex);
 
 app.listen(PORT, () => {
