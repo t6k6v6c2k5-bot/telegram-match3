@@ -1,0 +1,126 @@
+/* Fruit Blitz 2 — вся графика игры нарисована здесь вектором (SVG) и превращается в текстуры при запуске.
+   Один стиль на всё: объёмные «леденцовые» формы, тёмный контур в цвет фишки, мягкий блик сверху слева. */
+(function () {
+  const defs = (id, c1, c2, c3) => `
+    <radialGradient id="g${id}" cx="38%" cy="30%" r="80%">
+      <stop offset="0" stop-color="${c1}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/>
+    </radialGradient>`;
+  const wrap = (inner, extraDefs) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be05a"/><stop offset="1" stop-color="#2f9a3c"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient>
+    ${extraDefs || ''}</defs>
+    <ellipse cx="64" cy="116" rx="34" ry="6" fill="#000" opacity=".16"/>${inner}</svg>`;
+  const leaf = (x, y, rot, s) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s || 1})"><path d="M0 0C6-14 24-18 34-10 28 4 10 8 0 0Z" fill="url(#leaf)" stroke="#1f6b2b" stroke-width="3" stroke-linejoin="round"/><path d="M4-1C12-6 20-8 28-8" stroke="#1f6b2b" stroke-width="2" fill="none" stroke-linecap="round" opacity=".6"/></g>`;
+  const stem = (d) => `<path d="${d}" stroke="#6b4423" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+
+  const F = {};
+  // 0 — клубника
+  F.f0 = wrap(`
+    <path d="M64 114C40 104 18 78 20 52 21 34 38 26 64 26s43 8 44 26c2 26-20 52-44 62Z" fill="url(#g0)" stroke="#8f0f24" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#ffe08a" stroke="#b3541e" stroke-width="1.2">${[[44,50],[64,46],[84,50],[36,68],[54,66],[74,66],[92,68],[46,84],[64,82],[82,84],[56,98],[72,98]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="3.8"/>`).join('')}</g>
+    <path d="M30 50c2-12 12-17 24-18-10 6-15 14-16 26-3 0-7-3-8-8Z" fill="url(#shine)"/>
+    <path d="M64 30C54 18 40 20 34 26c8 0 14 4 18 10 2-6 6-10 12-10 6 0 10 4 12 10 4-6 10-10 18-10-6-6-20-8-30 4Z" fill="url(#leaf)" stroke="#1f6b2b" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M64 28c0-6 2-10 5-13" stroke="#1f6b2b" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    defs(0, '#ff7a8a', '#ee1f3f', '#a50d2a'));
+  // 1 — апельсин
+  F.f1 = wrap(`
+    <circle cx="64" cy="68" r="45" fill="url(#g1)" stroke="#b34a00" stroke-width="5"/>
+    <g fill="#c95a00" opacity=".35">${[[46,84],[60,96],[80,92],[90,76],[84,58],[52,70],[70,76],[40,66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join('')}</g>
+    <path d="M28 60c2-16 14-26 30-28-12 8-18 18-19 32-4 1-9-1-11-4Z" fill="url(#shine)"/>
+    <circle cx="64" cy="27" r="4" fill="#6b4423"/>${leaf(66, 26, -20, 1)}`,
+    defs(1, '#ffd27a', '#ff9416', '#d65e00'));
+  // 2 — слива
+  F.f2 = wrap(`
+    <path d="M64 24c28 0 46 20 46 46 0 26-20 44-46 44S18 96 18 70c0-26 18-46 46-46Z" fill="url(#g2)" stroke="#4a1470" stroke-width="5"/>
+    <path d="M66 28c-8 22-8 58 0 84" stroke="#4a1470" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>
+    <path d="M28 60c3-16 13-26 28-28-11 8-16 18-17 32-4 1-9-1-11-4Z" fill="url(#shine)"/>
+    ${stem('M64 26c0-8 3-13 8-16')}${leaf(70, 16, 12, .9)}`,
+    defs(2, '#d9a0ff', '#9b3fe0', '#5b1a94'));
+  // 3 — зелёное яблоко
+  F.f3 = wrap(`
+    <path d="M64 36c10-10 30-8 40 6 10 16 4 44-10 58-10 10-20 12-30 6-10 6-20 4-30-6C20 86 14 58 24 42c10-14 30-16 40-6Z" fill="url(#g3)" stroke="#2c6e12" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M30 58c3-13 12-20 24-21-9 7-13 15-14 27-4 0-8-2-10-6Z" fill="url(#shine)"/>
+    ${stem('M64 40c0-10 3-16 8-20')}${leaf(70, 22, 8, .95)}`,
+    defs(3, '#d8ff8a', '#7fd62a', '#3f9412'));
+  // 4 — черника (три ягоды)
+  const berry = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#g4)" stroke="#16307a" stroke-width="5"/><path d="M${x - 7} ${y - r * .28}l5-4 2 6 5-4 2 6" transform="translate(4 -2)" stroke="#16307a" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" opacity=".8"/><ellipse cx="${x - r * .4}" cy="${y - r * .42}" rx="${r * .28}" ry="${r * .18}" fill="#fff" opacity=".6" transform="rotate(-30 ${x - r * .4} ${y - r * .42})"/>`;
+  F.f4 = wrap(`${berry(44, 52, 25)}${berry(86, 56, 24)}${berry(64, 86, 27)}${leaf(60, 30, -35, .8)}`,
+    defs(4, '#9cc4ff', '#3d6ff0', '#1c3aa8'));
+  // 5 — лимон
+  F.f5 = wrap(`
+    <path d="M14 70c6-28 28-44 54-42 14 1 22 0 30-8 8 10 10 22 12 34 3 26-18 50-46 52-14 1-24 2-34 10-8-10-18-26-16-46Z" fill="url(#g5)" stroke="#a87a00" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#c79a00" opacity=".35">${[[50,92],[70,98],[88,84],[92,64],[60,74],[76,70],[42,74]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join('')}</g>
+    <path d="M26 62c4-14 16-24 32-25-12 7-18 16-20 29-4 1-10-1-12-4Z" fill="url(#shine)"/>`,
+    defs(5, '#fffbb0', '#ffdc2e', '#e0a800'));
+
+  // Радужная фишка — «призма»
+  F.rainbow = wrap(`
+    <circle cx="64" cy="66" r="46" fill="#2a1b4d" stroke="#fff" stroke-width="5"/>
+    ${['#ff3b5c', '#ff9416', '#ffdc2e', '#7fd62a', '#3d9bff', '#9b3fe0'].map((c, i) => `<path d="M64 66L64 24A42 42 0 0 1 100.4 45Z" fill="${c}" transform="rotate(${i * 60} 64 66)"/>`).join('')}
+    <circle cx="64" cy="66" r="15" fill="#fff"/><circle cx="64" cy="66" r="9" fill="#ffe9a8"/>
+    <path d="M30 52c3-14 14-24 28-26-10 8-15 16-16 28-4 1-10 0-12-2Z" fill="#fff" opacity=".55"/>`);
+  // Ингредиент — золотой жёлудь
+  F.ing = wrap(`
+    <path d="M30 56c0 34 14 56 34 60 20-4 34-26 34-60Z" fill="url(#gi)" stroke="#8a5200" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M22 56c0-18 18-30 42-30s42 12 42 30c-20 6-64 6-84 0Z" fill="#a8672a" stroke="#5e3410" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M34 44l8 8m6-14l8 10m8-12l6 12m10-10l4 10" stroke="#5e3410" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+    ${stem('M64 28c0-8 2-12 6-16')}
+    <path d="M40 66c0 14 4 26 10 34-2-12-2-22 0-34Z" fill="#fff" opacity=".5"/>`,
+    `<radialGradient id="gi" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#ffc21f"/><stop offset="1" stop-color="#d98a00"/></radialGradient>`);
+
+  // Ящик (1 и 2 прочности)
+  const crate = (strong) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a45c"/><stop offset="1" stop-color="#b3742f"/></linearGradient></defs>
+    <rect x="8" y="8" width="112" height="112" rx="16" fill="url(#w)" stroke="#6b3d12" stroke-width="6"/>
+    <path d="M8 46h112M8 82h112" stroke="#8a5420" stroke-width="4"/>
+    <path d="M22 22L106 106M106 22L22 106" stroke="#c98a44" stroke-width="14" stroke-linecap="round"/><path d="M22 22L106 106M106 22L22 106" stroke="#6b3d12" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    <rect x="14" y="14" width="100" height="10" rx="5" fill="#fff" opacity=".28"/>
+    ${strong ? `<rect x="8" y="52" width="112" height="24" fill="#7d8794" stroke="#3d4650" stroke-width="5"/><circle cx="26" cy="64" r="5" fill="#d7dde4"/><circle cx="102" cy="64" r="5" fill="#d7dde4"/><circle cx="64" cy="64" r="5" fill="#d7dde4"/>` : ''}</svg>`;
+  F.box1 = crate(false); F.box2 = crate(true);
+  // Лёд (1 и 2 слоя) — лежит под фишкой
+  const ice = (thick) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eafaff"/><stop offset="1" stop-color="${thick ? '#5fb6f0' : '#9fdcff'}"/></linearGradient></defs>
+    <rect x="5" y="5" width="118" height="118" rx="18" fill="url(#ic)" opacity="${thick ? .95 : .8}" stroke="#fff" stroke-width="${thick ? 7 : 4}"/>
+    <path d="M18 40L44 18M22 64L64 22M84 110l26-26M64 110l46-46" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+    ${thick ? '<path d="M30 96l20-14 10 12 22-20" stroke="#2f7fc4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>' : ''}</svg>`;
+  F.ice1 = ice(false); F.ice2 = ice(true);
+  // Цепь с замком — поверх фишки
+  F.lock = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><g stroke-linecap="round" fill="none">
+    <path d="M14 14L114 114M114 14L14 114" stroke="#39424d" stroke-width="18"/><path d="M14 14L114 114M114 14L14 114" stroke="#aeb8c4" stroke-width="10" stroke-dasharray="12 9"/></g>
+    <path d="M50 60v-8a14 14 0 0 1 28 0v8" stroke="#39424d" stroke-width="8" fill="none"/>
+    <rect x="42" y="58" width="44" height="36" rx="9" fill="#ffc93c" stroke="#8a5a00" stroke-width="5"/><circle cx="64" cy="73" r="5" fill="#8a5a00"/><rect x="62" y="74" width="4" height="10" rx="2" fill="#8a5a00"/></svg>`;
+  // Знаки бонусов поверх фишки: ракета (стрелки) и бомба (искрящее кольцо)
+  F.rocket = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><g fill="#fff" stroke="#2a1b4d" stroke-width="5" stroke-linejoin="round">
+    <path d="M4 64L30 42v14h14v16H30v14Z"/><path d="M124 64L98 42v14H84v16h14v14Z"/></g></svg>`;
+  F.bomb = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><circle cx="64" cy="64" r="56" fill="none" stroke="#2a1b4d" stroke-width="13"/><circle cx="64" cy="64" r="56" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="14 9.5" stroke-linecap="round"/>
+    <path d="M100 10l5 12 12 5-12 5-5 12-5-12-12-5 12-5Z" fill="#ffdc2e" stroke="#2a1b4d" stroke-width="4" stroke-linejoin="round"/></svg>`;
+  // Частицы и значки
+  F.spark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 2l7 23 23 7-23 7-7 23-7-23-23-7 23-7Z" fill="#fff"/></svg>`;
+  F.dot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="d"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="32" fill="url(#d)"/></svg>`;
+  F.star = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path d="M64 8l17 36 39 5-29 27 8 39-35-19-35 19 8-39L8 49l39-5Z" fill="#ffd23c" stroke="#a86a00" stroke-width="6" stroke-linejoin="round"/><path d="M64 22l10 24-28 6Z" fill="#fff" opacity=".55"/></svg>`;
+  F.starOff = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path d="M64 8l17 36 39 5-29 27 8 39-35-19-35 19 8-39L8 49l39-5Z" fill="#1c3d5c" stroke="#0f2740" stroke-width="6" stroke-linejoin="round" opacity=".7"/></svg>`;
+
+  // Фон: небо, облака, холмы сада. Рисуется один раз под размер экрана.
+  function background(w, h) {
+    const hill = (y, c1, c2, amp, ph) => { let d = `M0 ${h}L0 ${y}`; for (let x = 0; x <= w; x += w / 8) d += ` Q${x + w / 16} ${y - amp * Math.sin(ph + x / w * 6.3)} ${x + w / 8} ${y}`; return `<path d="${d}L${w} ${h}Z" fill="${c1}"/><path d="${d}L${w} ${h}Z" fill="${c2}" opacity=".35" transform="translate(0 10)"/>`; };
+    const cloud = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity="${o}"><ellipse cx="0" cy="0" rx="60" ry="22"/><ellipse cx="-28" cy="-14" rx="30" ry="22"/><ellipse cx="18" cy="-20" rx="36" ry="26"/></g>`;
+    const tree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-5" y="0" width="10" height="26" rx="4" fill="#7a4a22"/><circle cx="0" cy="-12" r="26" fill="#2fa84f"/><circle cx="-14" cy="-2" r="16" fill="#2a9a48"/><circle cx="14" cy="-4" r="17" fill="#37b85a"/><circle cx="-8" cy="-16" r="4" fill="#ff5a6e"/><circle cx="10" cy="-8" r="4" fill="#ffb02e"/><circle cx="2" cy="-26" r="4" fill="#ff5a6e"/></g>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b6fd6"/><stop offset=".45" stop-color="#58b6f5"/><stop offset=".72" stop-color="#bfeaff"/><stop offset="1" stop-color="#ffe9b8"/></linearGradient>
+      <radialGradient id="sun" cx="78%" cy="16%" r="45%"><stop offset="0" stop-color="#fff7c2" stop-opacity=".95"/><stop offset="1" stop-color="#fff7c2" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${w}" height="${h}" fill="url(#sky)"/><rect width="${w}" height="${h}" fill="url(#sun)"/>
+      ${cloud(w * .2, h * .12, 1.1, .9)}${cloud(w * .8, h * .22, .8, .75)}${cloud(w * .5, h * .05, .6, .6)}
+      ${hill(h * .72, '#7fd18a', '#5cba6e', 26, 0)}${tree(w * .16, h * .7, .9)}${tree(w * .84, h * .69, 1.05)}
+      ${hill(h * .82, '#4fb866', '#3a9c53', 20, 2)}${tree(w * .34, h * .8, 1.2)}${tree(w * .68, h * .81, 1.1)}
+      ${hill(h * .92, '#2f9a4a', '#22803b', 16, 4)}</svg>`;
+  }
+
+  // SVG → холст нужного размера (чётко на любом экране)
+  function raster(svg, px) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement('canvas'); const ar = img.naturalHeight / img.naturalWidth || 1; c.width = px; c.height = Math.round(px * ar); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c); };
+      img.onerror = rej;
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  window.FB2Art = { svg: F, background, raster, colors: ['#ee1f3f', '#ff9416', '#9b3fe0', '#7fd62a', '#3d6ff0', '#ffdc2e'] };
+})();

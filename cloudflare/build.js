@@ -7,10 +7,11 @@ const out = path.join(__dirname, 'dist');
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(src, out, { recursive: true });
 const id = Date.now().toString(36);
-const idx = path.join(out, 'index.html');
-fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace(/\?v=[\w.]+/g, '?v=' + id));
+for (const idx of [path.join(out, 'index.html'), path.join(out, 'v2', 'index.html')]) {
+  if (fs.existsSync(idx)) fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace(/\?v=[\w.]+/g, '?v=' + id));
+}
 fs.writeFileSync(path.join(out, '_headers'), [
-  '/', '  Cache-Control: no-cache', '/index.html', '  Cache-Control: no-cache',
+  '/', '  Cache-Control: no-cache', '/index.html', '  Cache-Control: no-cache', '/v2/', '  Cache-Control: no-cache',
   '/*.js', '  Cache-Control: public, max-age=2592000, immutable',
   '/*.css', '  Cache-Control: public, max-age=2592000, immutable',
   '/emo/*', '  Cache-Control: public, max-age=2592000',
