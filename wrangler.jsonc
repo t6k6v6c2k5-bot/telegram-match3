@@ -1,0 +1,29 @@
+{
+  "name": "fruit-blitz",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "node cloudflare/build.js" },
+  "assets": {
+    "directory": "cloudflare/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/share/*", "/tg/*", "/healthz"]
+  },
+  "alias": {
+    "fs": "./cloudflare/shims/fs.js",
+    "path": "./cloudflare/shims/path.js",
+    "crypto": "./cloudflare/shims/crypto.js",
+    "express": "./cloudflare/shims/express.js",
+    "cors": "./cloudflare/shims/cors.js",
+    "compression": "./cloudflare/shims/compression.js",
+    "node-telegram-bot-api": "./cloudflare/shims/telegram.js"
+  },
+  "define": { "__dirname": "\"/app\"", "setInterval": "__fbSetInterval" },
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "Game" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game"] }],
+  "vars": {
+    "WEBAPP_URL": "https://fruit-blitz.vladgol2284.workers.dev",
+    "BOT_USERNAME": "game_crashfr_bot"
+  },
+  "observability": { "enabled": true }
+}

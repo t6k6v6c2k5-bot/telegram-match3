@@ -75,7 +75,7 @@ function writeJSON(file, data) {
     }
     if (file === DB_FILE) backupFile(file);
     const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 1), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
     fs.renameSync(tmp, file); // атомарная замена — файл не повредится при сбое посреди записи
   } catch (e) { console.error('Ошибка записи', file, e.message); }
 }
@@ -154,7 +154,7 @@ function saveDB() { clearTimeout(saveTimer); saveTimer = setTimeout(() => writeJ
 function saveSettings() { writeJSON(SETTINGS_FILE, settings); }
 let economy = null;
 let growth = null;
-process.on('SIGTERM', () => { writeJSON(DB_FILE, players); if (economy) economy.flush(); if (growth) growth.flush(); process.exit(0); });
+if (typeof process.on === 'function') process.on('SIGTERM', () => { writeJSON(DB_FILE, players); if (economy) economy.flush(); if (growth) growth.flush(); process.exit(0); });
 
 function getOrCreatePlayer(id, extra) {
   const key = String(id);
@@ -297,7 +297,7 @@ function adminKeyboard() {
 if (!BOT_TOKEN) {
   console.warn('⚠️  BOT_TOKEN не задан — бот не запущен, работает только веб-сервер (режим разработки).');
 } else {
-  bot = new TelegramBot(BOT_TOKEN, { polling: true });
+  bot = new TelegramBot(BOT_TOKEN, { polling: true }); // на Cloudflare вместо опроса — вебхук (cloudflare/worker.js)
   bot.on('polling_error', (e) => console.error('Polling error:', e.message));
 
   bot.onText(/^\/start(?:\s+(.+))?/, async (msg, match) => {
@@ -575,7 +575,7 @@ growth = require('./growth.js')({ app, requireUser, requireAdmin, players, saveD
 
 // у API не бывает «страницы по умолчанию»: неизвестный адрес — это ошибка, а не index.html
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'Не найдено' }));
-app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(players).length, uptime: Math.round(process.uptime()) }));
+app.get('/healthz', (req, res) => res.json({ ok: true, players: Object.keys(players).length, uptime: typeof process.uptime === 'function' ? Math.round(process.uptime()) : 0 }));
 app.get('*', sendIndex);
 
 app.listen(PORT, () => {
@@ -585,3 +585,5 @@ app.listen(PORT, () => {
   if (DEV_TRUST_IDS) console.warn('   ⚠️  Режим разработки: telegram_id принимается без подписи (нет BOT_TOKEN).');
   if (!process.env.DATA_DIR) console.warn('   ⚠️  DATA_DIR не задан — данные пропадут при редеплое без Volume!');
 });
+
+module.exports = { app, getBot: () => bot };

@@ -61,7 +61,7 @@ module.exports = function attachArena(ctx) {
     if (!E.isComplete(bst)) return { ok: false, reason: 'not_complete' };
     return { ok: true, moves: bst.moves, score: bst.score };
   }
-  const runs = new Map(); // runId -> { uid, kind, tpl, seed, duelId?, at }
+  const runs = globalThis.__fbMap ? globalThis.__fbMap('arena_runs') : new Map(); // runId -> { uid, kind, tpl, seed, duelId?, at }
   function startRun(uid, kind, tpl, seed, duelId) {
     const runId = newId();
     runs.set(runId, { uid, kind, tpl, seed, duelId, at: now() });

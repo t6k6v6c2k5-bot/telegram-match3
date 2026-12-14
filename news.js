@@ -26,7 +26,7 @@ module.exports = function attachNews(ctx) {
   N.history = Array.isArray(N.history) ? N.history : [];
 
   function releases() {
-    try { delete require.cache[require.resolve('./changelog.js')]; return require('./changelog.js'); } catch (e) { return []; }
+    try { return require('./changelog.js'); } catch (e) { return []; }
   }
   const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // Красивый текст поста. В changelog.js можно использовать <b>, <i> — остальное экранируется.

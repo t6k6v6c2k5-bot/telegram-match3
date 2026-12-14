@@ -156,7 +156,7 @@ module.exports = function attachEconomy(ctx) {
   /* ============================================================
      1. ПРОВЕРЕННЫЕ УРОВНИ И ДРОП
      ============================================================ */
-  const runs = new Map();
+  const runs = globalThis.__fbMap ? globalThis.__fbMap('eco_runs') : new Map(); // на Cloudflare начатые уровни сохраняются
   setInterval(() => { const t = now() - 3 * 3600000; runs.forEach((r, k) => { if (r.at < t) runs.delete(k); }); }, 10 * 60000).unref();
 
   app.post('/api/level/start', requireUser, (req, res) => {
