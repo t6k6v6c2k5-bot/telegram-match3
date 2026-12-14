@@ -25,15 +25,53 @@ globalThis.__fbMap = (name) => {
 let server = null;
 const ALARM_MS = 5 * 60000;
 
+const SECRETS = '/data/_secrets.json';
+const SETUP_PAGE = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fruit Blitz — настройка</title>
+<style>body{font:16px system-ui,sans-serif;background:#12305e;color:#fff;margin:0;padding:24px 16px;display:flex;justify-content:center}main{max-width:420px;width:100%}h1{font-size:22px}label{display:block;margin:16px 0 6px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:0;font-size:16px}button{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:#ffc93c;color:#3a2600;font-size:17px;font-weight:700}p{opacity:.85;line-height:1.4}#out{margin-top:16px;font-weight:600}</style>
+<main><h1>🍓 Fruit Blitz — подключение бота</h1>
+<p>Токен отправляется напрямую на ваш сервер в Cloudflare по защищённому соединению и хранится только там. После сохранения эта страница закрывается.</p>
+<form id="f"><label>Токен бота (из BotFather)</label><input name="token" type="password" autocomplete="off" required placeholder="123456789:AA...">
+<label>Ваш Telegram ID (для админки)</label><input name="admin" inputmode="numeric" pattern="[0-9, ]*" placeholder="например 123456789">
+<button>Сохранить</button></form><div id="out"></div></main>
+<script>f.onsubmit=async e=>{e.preventDefault();out.textContent='Проверяю…';const d=new FormData(f);try{const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:d.get('token').trim(),admin:d.get('admin').trim()})});const j=await r.json();out.textContent=j.ok?'✅ Готово! Бот @'+j.bot+' подключён. Страницу можно закрыть.':'⚠️ '+j.error;if(j.ok)f.remove()}catch(x){out.textContent='⚠️ Нет связи, попробуйте ещё раз'}}</script></html>`;
+
 export class Game extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     fsShim.attach(ctx.storage.sql);
     for (const k of Object.keys(env)) if (typeof env[k] === 'string') process.env[k] = env[k];
     process.env.DATA_DIR = '/data';
+    // Токен берём из секретов Cloudflare, а если их нет — из сохранённого через страницу /setup
+    if (!process.env.BOT_TOKEN) {
+      try { const sec = JSON.parse(fsShim.readFileSync(SECRETS, 'utf8')); if (sec.token) { process.env.BOT_TOKEN = sec.token; if (sec.admin && !process.env.ADMIN_ID) process.env.ADMIN_ID = sec.admin; } } catch (e) { /* ещё не настроено */ }
+    }
+    this.hookSecret = '';
+    if (process.env.BOT_TOKEN || env.DEV === '1') this.start();
+  }
+  start() {
     if (!server) server = require('../server.js');
-    this.hookSecret = env.BOT_TOKEN ? nodeCrypto.createHash('sha256').update('hook:' + env.BOT_TOKEN).digest('hex').slice(0, 48) : '';
-    ctx.waitUntil(this.setup());
+    const t = process.env.BOT_TOKEN;
+    this.hookSecret = t ? nodeCrypto.createHash('sha256').update('hook:' + t).digest('hex').slice(0, 48) : '';
+    this.ctx.waitUntil(this.setup());
+  }
+  async setupPage(request) {
+    if (server) return new Response('Уже настроено', { status: 404 });
+    if (request.method !== 'POST') return new Response(SETUP_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    let b = {};
+    try { b = await request.json(); } catch (e) { /* пусто */ }
+    const token = String(b.token || '').trim(), admin = String(b.admin || '').replace(/[^0-9,]/g, '');
+    if (!/^\d{5,}:[\w-]{30,}$/.test(token)) return Response.json({ ok: false, error: 'Это не похоже на токен бота' });
+    let me = null;
+    try { me = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json(); } catch (e) { /* нет связи */ }
+    if (!me || !me.ok) return Response.json({ ok: false, error: 'Telegram не принял токен' });
+    const want = String(this.env.BOT_USERNAME || '').toLowerCase();
+    if (want && String(me.result.username).toLowerCase() !== want) return Response.json({ ok: false, error: 'Это токен другого бота, нужен @' + this.env.BOT_USERNAME });
+    fsShim.writeFileSync(SECRETS, JSON.stringify({ token, admin }));
+    fsShim.flush();
+    process.env.BOT_TOKEN = token;
+    if (admin) process.env.ADMIN_ID = admin;
+    this.start();
+    return Response.json({ ok: true, bot: me.result.username });
   }
   async setup() {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 60000);
@@ -62,12 +100,14 @@ export class Game extends DurableObject {
       try { const bot = server.getBot(); if (bot) bot.processUpdate(await request.json()); } catch (e) { console.error('Вебхук:', e.message); }
       return new Response('ok');
     }
+    if (url.pathname === '/setup') return this.setupPage(request);
     // Без токена бота подписи игроков проверить нельзя — в таком виде игру наружу не выпускаем
-    if (!this.env.BOT_TOKEN && this.env.DEV !== '1' && url.pathname.startsWith('/api')) return Response.json({ success: false, error: 'Сервер настраивается' }, { status: 503 });
+    if (!server) return Response.json({ success: false, ok: false, error: 'Сервер настраивается' }, { status: 503 });
     return server.app.handle(request);
   }
   async alarm() {
     await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+    if (!server) return;
     const t = Date.now();
     for (const it of intervals) {
       if (it.next > t + 30000) continue;
