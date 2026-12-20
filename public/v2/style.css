@@ -25,9 +25,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b6fd6; fon
 #combo { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 44px; font-weight: 1000; color: var(--gold); -webkit-text-stroke: 2px #7a3b00; text-shadow: 0 5px 0 #7a3b00, 0 10px 18px rgba(0, 0, 0, .35); opacity: 0; transform: scale(.4) rotate(-6deg); pointer-events: none; }
 #combo.show { animation: combo .9s cubic-bezier(.2, 1.6, .4, 1) forwards; }
 @keyframes combo { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 25% { opacity: 1; transform: scale(1.1) rotate(-4deg); } 75% { opacity: 1; transform: scale(1) rotate(-4deg); } 100% { opacity: 0; transform: scale(1.2) translateY(-30px) rotate(-4deg); } }
-#bar { display: flex; align-items: center; gap: 10px; pointer-events: auto; margin-top: auto; }
+#bar { display: flex; align-items: center; gap: 9px; pointer-events: auto; margin-top: auto; }
 .grow { flex: 1; }
-.round, .boost { position: relative; width: 58px; height: 58px; border-radius: 18px; border: 3px solid #fff; background: linear-gradient(#1d5a94, #123a63); box-shadow: 0 4px 0 rgba(8, 30, 60, .45), inset 0 2px 0 rgba(255, 255, 255, .25); font-size: 20px; padding: 0; color: #fff; }
+.round, .boost { position: relative; width: 52px; height: 52px; border-radius: 18px; border: 3px solid #fff; background: linear-gradient(#1d5a94, #123a63); box-shadow: 0 4px 0 rgba(8, 30, 60, .45), inset 0 2px 0 rgba(255, 255, 255, .25); font-size: 20px; padding: 0; color: #fff; }
 .round { width: 50px; height: 50px; background-position: center; background-size: 26px; background-repeat: no-repeat; }
 .round:active, .boost:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(8, 30, 60, .45); }
 .round.off { filter: grayscale(1); opacity: .7; }
@@ -159,3 +159,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b6fd6; fon
 .day:last-child { grid-column: span 2; }
 #toast { position: fixed; z-index: 20; left: 50%; bottom: calc(96px + var(--sab)); transform: translate(-50%, 20px); padding: 10px 18px; border-radius: 16px; background: rgba(8, 30, 60, .92); border: 2px solid #fff; font-size: 15px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; white-space: nowrap; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- События, дроп, покупки за Stars ---------- */
+.chips { display: flex; gap: 10px; margin-bottom: 12px; }
+.chip.blue { background: linear-gradient(#6ec3ff, #1b6fd6); box-shadow: 0 5px 0 #123a63; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.chip.purple { background: linear-gradient(#b48cff, #6a36c9); box-shadow: 0 5px 0 #3a1b7a; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.chips .chip { margin-bottom: 0; padding: 0 16px 0 8px; height: 46px; font-size: 15px; }
+#cardDrop { margin: 0 0 10px; padding: 8px 12px; border-radius: 16px; background: #fff; border: 3px solid var(--rc, #b0c3d9); font-weight: 900; font-size: 15px; }
+#cardDrop[hidden] { display: none; }
+#cardDrop small { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--rc, #5a7391); }
+#cardDrop .em { font-size: 24px; letter-spacing: 2px; }
+h2.sub { margin: 18px 0 10px; font-size: 18px; font-weight: 1000; text-align: center; text-shadow: 0 2px 0 #123a63; }
+.price.stars { background: linear-gradient(#ffd86e, #ff9d1c); box-shadow: 0 4px 0 #a85a00; color: #5a2c00; }
+.tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: #ff3b5c; color: #fff; font-size: 11px; font-weight: 1000; vertical-align: middle; }
+#eventBody { margin-bottom: 4px; text-align: left; }
+#eventBody p { margin: 6px 0; font-size: 15px; font-weight: 800; text-align: center; line-height: 1.3; }
+.hp { position: relative; height: 26px; border-radius: 13px; background: #0f2f52; border: 3px solid #fff; overflow: hidden; margin: 8px 0; }
+.hp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ff8a7a, #d81f3a); }
+.hp b { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 20px; color: #fff; text-shadow: 0 1px 2px #000; }
+.mini-rank { display: flex; gap: 8px; padding: 5px 10px; border-radius: 10px; font-size: 14px; font-weight: 800; }
+.mini-rank:nth-child(odd) { background: rgba(18, 58, 99, .08); }
+.mini-rank span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-rank.me { background: #d9ffd9; }

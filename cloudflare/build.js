@@ -10,7 +10,7 @@ const id = Date.now().toString(36);
 // Новая игра (public/v2) становится главной страницей, прежняя остаётся по адресу /classic
 fs.renameSync(path.join(out, 'index.html'), path.join(out, 'classic.html'));
 fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(out, 'v2', 'index.html'), 'utf8')
-  .replace(/(src|href)="\.\.\//g, '$1="').replace(/(src|href)="(?!https?:|\/|engine\.js)([^"]+)"/g, '$1="v2/$2"'));
+  .replace(/(src|href)="\.\.\//g, '$1="').replace(/(src|href)="(?!https?:|\/|engine\.js|items\.js)([^"]+)"/g, '$1="v2/$2"'));
 for (const idx of [path.join(out, 'index.html'), path.join(out, 'classic.html'), path.join(out, 'v2', 'index.html')]) {
   if (fs.existsSync(idx)) fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace(/\?v=[\w.]+/g, '?v=' + id));
 }

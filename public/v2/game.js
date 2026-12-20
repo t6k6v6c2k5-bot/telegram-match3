@@ -34,14 +34,16 @@
   const iconBtn = (id, k) => { $(id).style.background = `${svgUrl(k)} center/28px no-repeat, linear-gradient(#1d5a94, #123a63)`; $(id).textContent = ''; };
   iconBtn('btnPause', 'pause');
   document.documentElement.style.setProperty('--chk', svgUrl('check'));
-  document.querySelectorAll('.ic.gift').forEach((el) => { el.style.backgroundImage = svgUrl('gift'); });
+  ['gift', 'flame', 'skull'].forEach((k) => document.querySelectorAll('.ic.' + k).forEach((el) => { el.style.backgroundImage = svgUrl(k); }));
   let toastT = null;
   const toast = (m) => { const el = $('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); };
   document.documentElement.style.setProperty('--lock', svgUrl('lockIco'));
 
   /* ---------- Кошелёк: монеты, жизни, бустеры (пока хранятся на устройстве) ---------- */
-  const MAX_LIVES = 5, LIFE_MS = 20 * 60000, PRICE = { hammer: 80, rocket: 120, shuffle: 60 };
+  const MAX_LIVES = 5, LIFE_MS = 20 * 60000, PRICE = { hammer: 80, rocket: 120, shuffle: 60, bomb: 150, rainbow: 200 }, BK = ['hammer', 'rocket', 'shuffle', 'bomb', 'rainbow'];
+  const BICON = { hammer: 'hammer', rocket: 'cross', shuffle: 'shuffle', bomb: 'bombIco', rainbow: 'rainbow' };
   const W = store.get('wallet', null) || { coins: 100, lives: MAX_LIVES, lifeAt: 0, boost: { hammer: 2, rocket: 1, shuffle: 2 } };
+  BK.forEach((k) => { if (typeof W.boost[k] !== 'number') W.boost[k] = 0; }); if (typeof W.gems !== 'number') W.gems = 0; if (!W.leg) W.leg = {};
   const saveW = () => { store.set('wallet', W); try { push(); } catch (e) { /* связь с сервером ещё не готова */ } };
   function tickLives() {
     if (W.lives >= MAX_LIVES) { W.lifeAt = 0; return; }
@@ -54,7 +56,7 @@
     $('livesNum').textContent = W.lives; $('coinsNum').textContent = W.coins;
     const left = W.lifeAt ? Math.max(0, W.lifeAt - Date.now()) : 0;
     $('livesTimer').textContent = W.lives >= MAX_LIVES ? 'полные' : `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-    document.querySelectorAll('.boost').forEach((b) => { const k = b.dataset.kind, n = W.boost[k] || 0; b.querySelector('i').style.backgroundImage = svgUrl(k === 'rocket' ? 'cross' : k); b.querySelector('b').textContent = n > 0 ? n : PRICE[k]; b.classList.toggle('buy', n <= 0); });
+    document.querySelectorAll('.boost').forEach((b) => { const k = b.dataset.kind, n = W.boost[k] || 0; b.querySelector('i').style.backgroundImage = svgUrl(BICON[k]); b.querySelector('b').textContent = n > 0 ? n : PRICE[k]; b.classList.toggle('buy', n <= 0); });
   }
   setInterval(() => { if (!$('map').hidden) refreshWallet(); }, 1000);
 
@@ -77,6 +79,7 @@
   tileL.mask = maskG;
 
   let st = null, cfg = null, level = store.get('level', 1), cap = 0, busy = false, over = false, armed = null;
+  let run = { kind: 'level', runId: null, log: [] };   // текущий забег: его ходы сервер проигрывает заново и подтверждает победу
   let cell = 48, bx = 0, by = 0, S = 8;
   const sprites = new Map();                     // id фишки -> контейнер
   let iceS = [], boxS = [], lockS = [];
@@ -248,7 +251,8 @@
   /* ---------- Интерфейс ---------- */
   function goalIcon(g) { if (g.type === 'collect') return Art.svg['f' + g.t]; if (g.type === 'ice') return Art.svg.ice1; if (g.type === 'box') return Art.svg.box1; if (g.type === 'ingredient') return Art.svg.ing; return null; }
   function buildHud() {
-    $('levelNum').textContent = level;
+    $('levelPill').querySelector('.pill-label').textContent = run.kind === 'daily' ? 'Испытание' : 'Уровень';
+    $('levelNum').textContent = run.kind === 'daily' ? 'дня' : level; $('levelNum').style.fontSize = run.kind === 'daily' ? '18px' : '';
     $('goals').innerHTML = st.goals.map((g, i) => { const ic = goalIcon(g); return `<div class="goal" id="goal${i}">${ic || '<div class="txt">★</div>'}<b></b></div>`; }).join('');
     refreshHud(true);
   }
@@ -260,8 +264,8 @@
       if (left === 0 && !el.classList.contains('done')) { el.classList.add('done'); if (!silent) Snd.play('goal', 1.1, .6); }
     });
     const left = Math.max(0, cap - st.moves);
-    $('movesNum').textContent = left;
-    $('movesPill').classList.toggle('low', left <= 3 && left > 0 && !over);
+    $('movesNum').textContent = cap ? left : st.moves;
+    $('movesPill').classList.toggle('low', !!cap && left <= 3 && left > 0 && !over);
     $('scoreNum').textContent = st.score;
     // полоса звёзд: чем меньше ходов потрачено, тем она полнее; деления — пороги 3 и 2 звёзд
     const two = Math.ceil(st.par * 1.5);
@@ -270,11 +274,20 @@
   }
 
   /* ---------- Уровень ---------- */
-  function startLevel(n) {
-    level = n; over = false; busy = false; armed = null;
+  async function startLevel(n, special) {
+    over = true; busy = true; armed = null;
     $('map').hidden = true; $('ui').hidden = false; world.visible = true; refreshWallet();
-    cfg = E.levelConfig(n); st = E.createBoard(cfg); S = st.size;
-    cap = Math.round(st.par * (n <= 4 ? 3 : 2));
+    run = { kind: special ? special.kind : 'level', runId: special ? special.runId : null, log: [], at: Date.now() };
+    let seed = special ? special.seed : undefined;
+    if (!special && online) {
+      try { const r = await Promise.race([api('/api/level/start', { level: n }), new Promise((ok) => setTimeout(() => ok(null), 2000))]); if (r && r.data && r.data.runId) { run.runId = r.data.runId; seed = r.data.seed; } } catch (e) { /* без подтверждения сервером */ }
+    }
+    if (!special) level = n;
+    over = false; busy = false;
+    cfg = E.levelConfig(special ? special.tpl : n); st = E.createBoard(cfg, seed != null ? { seed } : {}); S = st.size;
+    cap = special ? 0 : Math.round(st.par * (n <= 4 ? 3 : 2));
+    $('bar').querySelectorAll('.boost').forEach((b) => { b.style.visibility = special ? 'hidden' : ''; });
+    $('progress').style.visibility = special ? 'hidden' : '';
     layout(); buildBoard(); buildHud();
     // фишки ссыпаются сверху волной
     sprites.forEach((node) => { const ty = node.y; node.y = ty - cell * (S + 2); G.to(node, { y: ty, duration: .5, delay: (node.x - bx) / cell * .03 + (S - (ty - by) / cell) * .03, ease: 'bounce.out' }); });
@@ -288,7 +301,7 @@
   async function afterMove() {
     refreshHud();
     if (E.isComplete(st)) return win();
-    if (st.moves >= cap) return lose();
+    if (cap && st.moves >= cap) return lose();
     armHint();
   }
   async function win() {
@@ -297,6 +310,7 @@
     await wait(.25);
     const fin = E.detonateAll(st);
     if (fin) { comboWord(6); await playSteps(fin); }
+    if (run.kind === 'daily') return finishDaily();
     const stars = E.computeStars(st.moves, st.par);
     if (level >= store.get('level', 1)) store.set('level', level + 1);
     const best = store.get('stars', {}); if ((best[level] || 0) < stars) { best[level] = stars; store.set('stars', best); }
@@ -304,6 +318,16 @@
     Snd.play('win', 1, .8); haptic('ok');
     for (let i = 0; i < 26; i++) G.delayedCall(Math.random() * .8, () => burst(Math.random() * app.screen.width, by + Math.random() * cell * S, tint(Math.floor(Math.random() * 6)), 6, 2));
     showCard(true, stars);
+    if (run.runId) verifyWin(run);
+  }
+  async function verifyWin(r) {
+    // сервер не засчитает слишком быстрый забег, поэтому ждём положенное время
+    const wait2 = 1600 + r.log.length * 350 - (Date.now() - r.at); if (wait2 > 0) await new Promise((ok) => setTimeout(ok, wait2));
+    try {
+      const { data } = await api('/api/level/finish', { runId: r.runId, log: r.log });
+      if (data && data.drop) { const def = Items.BY_ID[data.drop.itemId], rar = Items.rarityOf(def ? def.rarity : 0); const el = $('cardDrop'); el.style.setProperty('--rc', rar.color); el.innerHTML = `<small>Выпал предмет · ${rar.name}</small>${def ? def.name : 'Предмет'}${data.drop.shiny ? ' ✨' : ''}`; el.hidden = $('veil').hidden; if (!el.hidden) { Snd.play('special'); haptic('ok'); } else toast('Выпал предмет: ' + (def ? def.name : '')); }
+      loadEco();
+    } catch (e) { /* подтверждение не дошло — прогресс всё равно сохранён */ }
   }
   function lose() { over = true; busy = true; clearHint(); tickLives(); if (W.lives > 0) { W.lives--; if (!W.lifeAt) W.lifeAt = Date.now() + LIFE_MS; saveW(); } Snd.play('lose', 1, .8); haptic('heavy'); showCard(false, 0); }
   function showCard(won, stars) {
@@ -314,6 +338,7 @@
     document.querySelectorAll('#stars i').forEach((el, i) => { el.classList.remove('on'); el.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(i < stars ? Art.svg.star : Art.svg.starOff)}")`; el.style.animationDelay = (.35 + i * .28) + 's'; });
     $('btnMain').textContent = won ? 'Дальше' : (W.lives > 0 ? 'Ещё раз' : 'На карту');
     $('btnAlt').hidden = !(won || W.lives > 0);
+    $('cardDrop').hidden = true;
     $('cardReward').hidden = !won; if (won) $('cardReward').querySelector('b').textContent = '+' + st.reward;
     if (!won) $('cardText').textContent = W.lives > 0 ? `Совсем чуть-чуть не хватило. Осталось жизней: ${W.lives}` : 'Жизни закончились. Новая появится через 20 минут.';
     $('veil').hidden = false;
@@ -342,6 +367,7 @@
     busy = true; clearHint(); hideTip();
     const res = E.trySwap(st, a, b);
     if (!res.valid) { if (res.swapStep) await playSwap(res.swapStep, true); else { const t = st.tiles[a.r][a.c], n = t && sprites.get(t.id); if (n) G.fromTo(n, { x: n.x - 5 }, { x: X(a.c), duration: .3, ease: 'elastic.out(1.5, .2)' }); Snd.play('nope', 1, .6); await wait(.15); } busy = false; armHint(); return; }
+    run.log.push({ k: 's', a: [a.r, a.c], b: [b.r, b.c] });
     await playSteps(res.steps); busy = false; afterMove();
   }
   async function useBoost(kind, p) {
@@ -349,15 +375,16 @@
     busy = true; clearHint(); hideTip();
     const res = E.useBooster(st, kind, p ? p.r : 0, p ? p.c : 0);
     setArmed(null);
-    if (res.valid) { W.boost[kind]--; saveW(); refreshWallet(); Snd.play('special'); haptic('medium'); if (p) { ring(X(p.c), Y(p.r), 0xffd23c, 3); } await playSteps(res.steps); }
+    if (res.valid) { run.log.push({ k: 'b', b: kind, r: p ? p.r : 0, c: p ? p.c : 0 }); W.boost[kind]--; saveW(); refreshWallet(); Snd.play('special'); haptic('medium'); if (p) { ring(X(p.c), Y(p.r), 0xffd23c, 3); } await playSteps(res.steps); }
     busy = false; if (res.valid) afterMove(); else armHint();
   }
-  function setArmed(k) { armed = k; document.querySelectorAll('.boost').forEach((b) => b.classList.toggle('armed', b.dataset.kind === k)); $('tip').hidden = !k; if (k) $('tip').textContent = k === 'hammer' ? 'Выбери фишку или ящик — молоток его разобьёт.' : 'Выбери клетку — крест очистит её ряд и столбец.'; }
+  function setArmed(k) { armed = k; document.querySelectorAll('.boost').forEach((b) => b.classList.toggle('armed', b.dataset.kind === k)); $('tip').hidden = !k; if (k) $('tip').textContent = ({ hammer: 'Выбери фишку или ящик — молоток его разобьёт.', rocket: 'Выбери клетку — крест очистит её ряд и столбец.', bomb: 'Выбери клетку — бомба взорвёт всё вокруг.', rainbow: 'Выбери фрукт — радуга соберёт все такие же.' })[k]; }
   document.querySelectorAll('.boost').forEach((b) => { b.onclick = () => {
     if (busy || over) return;
     const k = b.dataset.kind; Snd.play('click');
     if (armed === k) return setArmed(null);
     if ((W.boost[k] || 0) <= 0) { if (W.coins < PRICE[k]) { floatText(app.screen.width / 2, by + cell * S / 2, 'Не хватает монет', false); return; } W.coins -= PRICE[k]; W.boost[k] = 1; saveW(); refreshWallet(); }
+    if (run.kind !== 'level') return;
     if (k === 'shuffle') return useBoost('shuffle', null);
     setArmed(k);
   }; });
@@ -375,7 +402,7 @@
     if (!t || !t.s) return;
     busy = true; clearHint();
     const res = E.activateSpecial(st, p.r, p.c);
-    if (res.valid) await playSteps(res.steps);
+    if (res.valid) { run.log.push({ k: 't', r: p.r, c: p.c }); await playSteps(res.steps); }
     busy = false; if (res.valid) afterMove(); else armHint();
   }
   app.canvas.addEventListener('pointerdown', (e) => { const p = cellAt(e.clientX, e.clientY); if (!p || busy || over || !st) { down = null; return; } if (armed) { down = { p, x: e.clientX, y: e.clientY, moved: false }; return; } down = { p, x: e.clientX, y: e.clientY, moved: false }; const t = st.tiles[p.r][p.c], n = t && sprites.get(t.id); if (n && E.isMovable(st, p.r, p.c)) { G.to(n.scale, { x: 1.12, y: 1.12, duration: .1 }); down.node = n; } });
@@ -449,6 +476,8 @@
     $('btnPlayHome').onclick = () => tryStart(cur);
     $('dailyDot').hidden = !dailyReady();
     $('btnDaily').onclick = () => { Snd.play('click'); openDaily(); };
+    $('btnArena').onclick = () => { Snd.play('click'); openArena(); };
+    $('btnBoss').onclick = () => { Snd.play('click'); openBoss(); };
   }
 
   /* ---------- Магазин ---------- */
@@ -456,17 +485,25 @@
     { id: 'hammer', pic: 'hammer', name: 'Молоток ×3', text: 'Разбивает любую фишку или ящик', price: 200, give: () => { W.boost.hammer += 3; } },
     { id: 'rocket', pic: 'cross', name: 'Крест ×3', text: 'Очищает ряд и столбец', price: 300, give: () => { W.boost.rocket += 3; } },
     { id: 'shuffle', pic: 'shuffle', name: 'Перемешивание ×3', text: 'Меняет фишки местами', price: 150, give: () => { W.boost.shuffle += 3; } },
+    { id: 'bomb', pic: 'bombIco', name: 'Бомба ×3', text: 'Взрывает всё вокруг клетки', price: 400, give: () => { W.boost.bomb += 3; } },
+    { id: 'rainbow', pic: 'rainbow', name: 'Радуга ×3', text: 'Собирает все фрукты одного вида', price: 500, give: () => { W.boost.rainbow += 3; } },
     { id: 'lives', pic: 'heart', name: 'Полные жизни', text: 'Сразу пять жизней', price: 250, can: () => W.lives < MAX_LIVES, give: () => { W.lives = MAX_LIVES; W.lifeAt = 0; } }
   ];
+  const starPic = (p) => (p.grant.shards && !p.grant.soft ? 'gem' : p.grant.vipDays ? 'crown' : p.id === 'coins5k' ? 'coin' : p.legendary ? 'bombIco' : 'gift');
   function renderShop() {
-    $('shopList').innerHTML = SHOP.map((it) => `<div class="item"><div class="pic">${Art.svg[it.pic]}</div><div class="txt"><b>${it.name}</b><small>${it.text}</small></div><button class="price ${W.coins < it.price || (it.can && !it.can()) ? 'no' : ''}" data-id="${it.id}"><i class="ic coin" style='background-image:${svgUrl('coin')}'></i>${it.price}</button></div>`).join('') +
-      `<p class="note">Монеты дают за победы и в подарке дня.<br>Сейчас у вас: молоток ${W.boost.hammer}, крест ${W.boost.rocket}, перемешивание ${W.boost.shuffle}.</p>`;
-    $('shopList').querySelectorAll('.price').forEach((b) => { b.onclick = () => {
+    const coinIc = `<i class="ic coin" style='background-image:${svgUrl('coin')}'></i>`, starIc = `<i class="ic" style='background-image:${svgUrl('star')}'></i>`;
+    const prods = online && Items ? Items.STARS_PRODUCTS.filter((p) => !p.hidden && !p.id.startsWith('item_') && !(p.once && eco && eco.once && eco.once.includes(p.id))) : [];
+    $('shopList').innerHTML = SHOP.map((it) => `<div class="item"><div class="pic">${Art.svg[it.pic]}</div><div class="txt"><b>${it.name}</b><small>${it.text}</small></div><button class="price ${W.coins < it.price || (it.can && !it.can()) ? 'no' : ''}" data-id="${it.id}">${coinIc}${it.price}</button></div>`).join('') +
+      `<p class="note">У вас: молоток ${W.boost.hammer}, крест ${W.boost.rocket}, перемешивание ${W.boost.shuffle}, бомба ${W.boost.bomb}, радуга ${W.boost.rainbow}.${eco ? `<br>Самоцветы: ${eco.shards || 0}${eco.vipUntil > Date.now() ? ' · VIP активен' : ''}` : ''}</p>` +
+      (prods.length ? '<h2 class="sub">За Telegram Stars</h2>' + prods.map((p) => `<div class="item"><div class="pic">${Art.svg[starPic(p)]}</div><div class="txt"><b>${escH(plain(p.title))}${p.tag ? `<span class="tag">${escH(p.tag)}</span>` : ''}</b><small>${escH(plain(p.desc))}</small></div><button class="price stars" data-star="${p.id}">${starIc}${p.stars}</button></div>`).join('') : '');
+    $('shopList').querySelectorAll('.price[data-id]').forEach((b) => { b.onclick = () => {
       const it = SHOP.find((x) => x.id === b.dataset.id);
       if (it.can && !it.can()) return toast('Жизни и так полные');
       if (W.coins < it.price) { haptic('heavy'); return toast('Не хватает монет'); }
       W.coins -= it.price; it.give(); saveW(); Snd.play('special'); haptic('ok'); toast('Куплено: ' + it.name); refreshWallet(); renderShop();
     }; });
+    $('shopList').querySelectorAll('.price[data-star]').forEach((b) => { b.onclick = () => { Snd.play('click'); buyStars(b.dataset.star); }; });
+    if (online && !eco) loadEco().then((e) => { if (e && tab === 'tabShop') renderShop(); });
   }
 
   /* ---------- Подарок дня: 7 дней подряд, пропуск сбрасывает серию ---------- */
@@ -498,7 +535,7 @@
   }
   function adopt(p, full) {
     if (p.bestLevel > store.get('level', 1)) { store.set('level', p.bestLevel); level = p.bestLevel; }
-    if (full) { W.coins = p.coins; ['hammer', 'rocket', 'shuffle'].forEach((k) => { W.boost[k] = p.boosters && typeof p.boosters[k] === 'number' ? p.boosters[k] : W.boost[k]; }); }
+    if (full) { W.coins = p.coins; W.gems = p.gems || 0; BK.forEach((k) => { W.boost[k] = p.boosters && typeof p.boosters[k] === 'number' ? p.boosters[k] : W.boost[k]; }); }
     meta.adminRev = p.adminRev || 0; meta.synced = true; store.set('meta', meta); store.set('wallet', W);
   }
   async function pull() {
@@ -508,9 +545,9 @@
       if (status !== 200 || !data.player) return;
       online = true;
       const p = data.player, fresh = !meta.synced && store.get('level', 1) <= 1;
-      if (fresh) { W.coins = Math.max(W.coins, p.coins || 0); ['hammer', 'rocket', 'shuffle'].forEach((k) => { W.boost[k] = Math.max(W.boost[k], (p.boosters && p.boosters[k]) || 0); }); }
+      if (fresh) { W.coins = Math.max(W.coins, p.coins || 0); W.gems = Math.max(W.gems, p.gems || 0); BK.forEach((k) => { W.boost[k] = Math.max(W.boost[k], (p.boosters && p.boosters[k]) || 0); }); }
       adopt(p, meta.synced && (p.adminRev || 0) > meta.adminRev);
-      push();
+      push(); loadEco();
     } catch (e) { /* нет сети — играем с сохранением на устройстве */ }
   }
   function push() {
@@ -518,11 +555,95 @@
     clearTimeout(pushT);
     pushT = setTimeout(async () => {
       try {
-        const { status, data } = await api('/api/save-progress', { level: store.get('level', 1), coins: W.coins, totalStars: totalStars(), score: store.get('bestScore', 0), boosters: { hammer: W.boost.hammer, rocket: W.boost.rocket, shuffle: W.boost.shuffle }, adminRev: meta.adminRev });
+        const { status, data } = await api('/api/save-progress', { level: store.get('level', 1), coins: W.coins, totalStars: totalStars(), score: store.get('bestScore', 0), gems: W.gems, boosters: Object.assign({}, W.boost), legendary: Object.assign({}, W.leg), adminRev: meta.adminRev });
         if (status === 409 && data.player) { adopt(data.player, true); refreshWallet(); }
       } catch (e) { /* отправим при следующем изменении */ }
     }, 800);
   }
+  /* ---------- Экономика на сервере: начисления, предметы, самоцветы ---------- */
+  const Items = window.FBItems;
+  let eco = null;
+  function applyReward(rw) {
+    if (!rw) return;
+    if (rw.coins) W.coins += rw.coins;
+    if (rw.gems) W.gems += rw.gems;
+    if (rw.lives) { W.lives = MAX_LIVES; W.lifeAt = 0; }
+    if (rw.boosters) Object.keys(rw.boosters).forEach((k) => { if (BK.includes(k)) W.boost[k] += rw.boosters[k]; });
+    if (rw.legendary) Object.keys(rw.legendary).forEach((k) => { W.leg[k] = (W.leg[k] || 0) + rw.legendary[k]; });
+  }
+  async function loadEco() {
+    if (!online) return null;
+    try {
+      const { status, data } = await api('/api/eco/me');
+      if (status !== 200) return eco;
+      eco = data;
+      if (data.grants && data.grants.length) {
+        data.grants.forEach((g) => applyReward(g.rw));
+        const ack = await api('/api/eco/grants/ack', { ids: data.grants.map((g) => g.id) });
+        if (ack.status === 200) { saveW(); refreshWallet(); toast('Получено: ' + String(data.grants[0].title || 'награда').replace(/^[^\wА-Яа-яЁё]+/, '')); Snd.play('goal'); }
+        eco.grants = [];
+      }
+    } catch (e) { /* попробуем позже */ }
+    return eco;
+  }
+  const plain = (t) => String(t).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').replace(/💵|💠/g, '').trim();
+  async function buyStars(id) {
+    if (!online) return toast('Покупки доступны только в Telegram');
+    const { status, data } = await api('/api/stars/invoice', { productId: id });
+    if (status !== 200 || !data.link) return toast(data.error || 'Не удалось создать счёт');
+    const done = (s) => { if (s === 'paid') { toast('Оплата прошла, зачисляем…'); setTimeout(async () => { await loadEco(); if (tab === 'tabShop') renderShop(); }, 1500); } else if (s === 'failed') toast('Оплата не прошла'); };
+    if (tg && tg.openInvoice) tg.openInvoice(data.link, done); else window.open(data.link, '_blank');
+  }
+
+  /* ---------- Испытание дня: одно поле для всех, побеждает тот, кто потратил меньше ходов ---------- */
+  const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function openEvent(title, html, btn, onBtn) {
+    $('eventTitle').textContent = title; $('eventBody').innerHTML = html;
+    $('btnEvent').hidden = !btn; if (btn) { $('btnEvent').textContent = btn; $('btnEvent').onclick = () => { Snd.play('click'); onBtn(); }; }
+    $('btnEventClose').onclick = () => { $('event').hidden = true; };
+    $('event').hidden = false;
+  }
+  const rankRows = (list, val) => list.map((x, i) => `<div class="mini-rank ${String(x.uid || x.id) === me ? 'me' : ''}"><span>${i + 1}</span><span>${escH(x.name || 'Игрок')}</span><span>${val(x)}</span></div>`).join('');
+  async function openArena() {
+    if (!online) return openEvent('Испытание дня', '<p>Испытание доступно только внутри Telegram: все игроки проходят одно и то же поле, и сервер сравнивает результаты.</p>');
+    openEvent('Испытание дня', '<p>Загрузка…</p>');
+    try {
+      const { data: d } = await api('/api/arena/daily');
+      const left = Math.max(0, d.endsAt - Date.now()), hh = Math.floor(left / 3600000), mm = Math.floor(left / 60000) % 60;
+      const html = `<p>Одно поле для всех. Побеждает тот, кто выполнит цель за меньшее число ходов. Бустеры запрещены.</p><p>До конца: ${hh} ч ${mm} мин · призы первым трём</p>` +
+        (d.best ? `<p>Ваш лучший результат: ${d.best.moves} ходов${d.myRank ? ' · место ' + d.myRank : ''}</p>` : '') +
+        (d.top && d.top.length ? rankRows(d.top, (x) => x.moves + ' ход.') : '<p>Пока никто не прошёл — будьте первым!</p>');
+      openEvent('Испытание дня', html, d.attemptsLeft > 0 ? `Играть · попыток ${d.attemptsLeft}` : null, async () => {
+        const { status, data: s } = await api('/api/arena/daily/start', {});
+        if (status !== 200 || !s.runId) return toast(s.error || 'Не удалось начать');
+        $('event').hidden = true; startLevel(0, { kind: 'daily', tpl: s.tpl, seed: s.seed, runId: s.runId });
+      });
+    } catch (e) { openEvent('Испытание дня', '<p>Не удалось загрузить. Проверьте связь и попробуйте ещё раз.</p>'); }
+  }
+  async function finishDaily() {
+    Snd.play('win', 1, .8); haptic('ok');
+    const r = run, moves = st.moves;
+    let text = `Цель выполнена за ${moves} ходов.`;
+    try { const { data } = await api('/api/arena/daily/finish', { runId: r.runId, log: r.log }); if (data && data.verified) text += data.myRank ? ` Ваше место: ${data.myRank}.` : ' Результат записан.'; else text += ' Сервер не подтвердил результат.'; loadEco(); } catch (e) { text += ' Нет связи — результат не записан.'; }
+    $('card').classList.remove('lose'); $('cardTitle').textContent = 'Готово!'; $('cardText').textContent = text; $('cardGoals').innerHTML = ''; $('cardReward').hidden = true; $('cardDrop').hidden = true;
+    document.querySelectorAll('#stars i').forEach((el) => { el.classList.remove('on'); el.style.backgroundImage = ''; });
+    $('btnMain').textContent = 'К испытанию'; $('btnAlt').hidden = false; $('btnAlt').textContent = 'На главную'; $('veil').hidden = false;
+    $('btnMain').onclick = () => { $('veil').hidden = true; $('btnAlt').textContent = 'На карту'; showMap('tabHome'); openArena(); };
+    $('btnAlt').onclick = () => { $('veil').hidden = true; $('btnAlt').textContent = 'На карту'; showMap('tabHome'); };
+  }
+  async function openBoss() {
+    if (!online) return openEvent('Мировой босс', '<p>Босс доступен только внутри Telegram: его бьют все игроки вместе.</p>');
+    openEvent('Мировой босс', '<p>Загрузка…</p>');
+    try {
+      const { data } = await api('/api/boss/status'), b = data.boss;
+      const left = Math.max(0, b.endsAt - Date.now()), dd = Math.floor(left / 86400000), hh = Math.floor(left / 3600000) % 24;
+      openEvent(plain(b.name) || 'Мировой босс', `<div class="hp"><i style="width:${Math.max(0, Math.min(100, b.hp / b.maxHp * 100))}%"></i><b>${b.hp.toLocaleString('ru')} / ${b.maxHp.toLocaleString('ru')}</b></div>` +
+        `<p>Каждая победа на уровне, подтверждённая сервером, наносит боссу урон, равный вашим очкам. Когда босс падёт, награду получат все участники.</p><p>Осталось: ${dd} д ${hh} ч · участников: ${b.participants}</p>` +
+        `<p>Ваш урон: ${b.myDamage.toLocaleString('ru')}${b.myRank ? ' · место ' + b.myRank : ''}</p>` + rankRows(b.top || [], (x) => x.dmg.toLocaleString('ru')),
+        'В бой!', () => { $('event').hidden = true; tryStart(store.get('level', 1)); });
+    } catch (e) { openEvent('Мировой босс', '<p>Не удалось загрузить. Проверьте связь и попробуйте ещё раз.</p>'); }
+  }
+
   function renderSet() {
     $('syncNote').textContent = online ? 'Прогресс сохраняется на сервере и привязан к вашему Telegram.' : (initData ? 'Нет связи с сервером — прогресс пока сохраняется на этом устройстве.' : 'Игра открыта вне Telegram — прогресс сохраняется только на этом устройстве.');
     $('btnNews').onclick = () => { const u = 'https://t.me/fruitblitz_news'; try { tg && tg.openTelegramLink ? tg.openTelegramLink(u) : window.open(u, '_blank'); } catch (e) { window.open(u, '_blank'); } };
