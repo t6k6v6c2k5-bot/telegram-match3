@@ -107,6 +107,14 @@ export class Game extends DurableObject {
   }
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/_genbudget') {
+      const day = new Date().toISOString().slice(0, 10), file = '/data/_genbudget.json', cost = Number(url.searchParams.get('cost')) || 0, LIMIT = 9000;
+      let b = { day, used: 0 };
+      try { const x = JSON.parse(fsShim.readFileSync(file, 'utf8')); if (x.day === day) b = x; } catch (e) { /* первый вызов за день */ }
+      if (b.used + cost > LIMIT) return Response.json({ used: b.used, limit: LIMIT }, { status: 429 });
+      b.used += cost; fsShim.writeFileSync(file, JSON.stringify(b)); fsShim.flush();
+      return Response.json({ used: b.used, limit: LIMIT });
+    }
     if (url.pathname === '/tg/hook') {
       if (!this.hookSecret || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== this.hookSecret) return new Response('forbidden', { status: 403 });
       try { const bot = server.getBot(); if (bot) bot.processUpdate(await request.json()); } catch (e) { console.error('Вебхук:', e.message); }
@@ -147,7 +155,13 @@ export default {
     if (url.pathname === '/gen') {
       if (!env.GEN_KEY || request.headers.get('x-gen-key') !== env.GEN_KEY || request.method !== 'POST') return new Response('not found', { status: 404 });
       try {
-        const model = url.searchParams.get('model') || '@cf/black-forest-labs/flux-2-klein-9b';
+        // По умолчанию дешёвая модель; дорогая 9B — только по явной просьбе. Суточный расход ограничен
+        // 9 000 единиц при бесплатной норме 10 000, чтобы генерация никогда не вышла в платную зону.
+        const model = url.searchParams.get('model') || '@cf/black-forest-labs/flux-2-klein-4b';
+        const mp = Math.max(1, (Number(url.searchParams.get('w')) || 1024) * (Number(url.searchParams.get('h')) || 1024) / 1048576), refs = Number(url.searchParams.get('refs')) || 0;
+        const cost = Math.ceil(model.includes('klein-9b') ? 1364 + 182 * (mp - 1) + 182 * refs : model.includes('klein-4b') ? 26.05 * 4 * mp + 5.37 * 4 * refs : 60 * mp);
+        const gate = await env.GAME.get(env.GAME.idFromName('main')).fetch('https://do/_genbudget?cost=' + cost);
+        if (gate.status !== 200) return Response.json({ error: 'суточная норма генерации исчерпана', ...(await gate.json()) }, { status: 429 });
         const out = await env.AI.run(model, { multipart: { body: request.body, contentType: request.headers.get('content-type') } });
         const b64 = out && (out.image || (out.result && out.result.image));
         if (!b64) return Response.json({ error: 'нет картинки', out: JSON.stringify(out).slice(0, 300) }, { status: 502 });
