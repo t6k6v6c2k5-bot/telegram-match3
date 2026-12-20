@@ -1,0 +1,7 @@
+# Шаблон запроса для фишки, версия 1. Подставляются {object}, {color}, {key}.
+# Образец (input_image_0) — утверждённая эталонная фишка.
+A single {object}, {color}, glossy toy-like 3D game icon, same style, lighting and proportions as the reference image,
+thick dark outline, one soft highlight at the upper left, a tiny golden sparkle at the upper right,
+front view, centered, fills 80% of the frame, perfectly flat even {key} background,
+soft even studio light, no rim light, no backlight, no glow, no reflection of the background on the object,
+no shadow on the background, no text, no face
