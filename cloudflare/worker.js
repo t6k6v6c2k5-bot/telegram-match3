@@ -134,6 +134,16 @@ export default {
   async fetch(request, env) {
     // Служебная генерация картинок для графики игры (Workers AI). Доступ только по ключу разработки.
     const url = new URL(request.url);
+    // Служебный замер: сколько процессора уходит на серверную проверку одного прохождения уровня
+    if (url.pathname === '/bench') {
+      if (!env.GEN_KEY || request.headers.get('x-gen-key') !== env.GEN_KEY) return new Response('not found', { status: 404 });
+      const E = require('../public/engine.js');
+      const lv = Number(url.searchParams.get('level')) || 30, seed = Number(url.searchParams.get('seed')) || 7919;
+      const play = (log) => { const st = E.createBoard(E.levelConfig(lv), { seed }); if (log) { for (const a of log) { if (a.k === 's') E.trySwap(st, a.a, a.b); else E.activateSpecial(st, a.r, a.c); } return st; } const out = []; let g = 0; while (!E.isComplete(st) && g++ < 120) { const h = E.findHint(st); if (!h) break; if (h.tap) { E.activateSpecial(st, h.tap.r, h.tap.c); out.push({ k: 't', r: h.tap.r, c: h.tap.c }); } else { E.trySwap(st, h.a, h.b); out.push({ k: 's', a: h.a, b: h.b }); } } return out; };
+      if (request.method === 'GET') return Response.json(play(null));          // бот проходит уровень и отдаёт журнал ходов
+      const log = await request.json(); const st = play(log);                   // чистая проверка журнала — её и замеряем
+      return Response.json({ moves: log.length, complete: E.isComplete(st), score: st.score });
+    }
     if (url.pathname === '/gen') {
       if (!env.GEN_KEY || request.headers.get('x-gen-key') !== env.GEN_KEY || request.method !== 'POST') return new Response('not found', { status: 404 });
       try {

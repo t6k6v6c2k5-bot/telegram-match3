@@ -7,7 +7,7 @@
   "assets": {
     "directory": "cloudflare/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/share/*", "/tg/*", "/healthz", "/setup", "/gen"]
+    "run_worker_first": ["/api/*", "/share/*", "/tg/*", "/healthz", "/setup", "/gen", "/bench"]
   },
   "alias": {
     "fs": "./cloudflare/shims/fs.js",
