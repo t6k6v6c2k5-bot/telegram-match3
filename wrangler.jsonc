@@ -7,7 +7,7 @@
   "assets": {
     "directory": "cloudflare/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/share/*", "/tg/*", "/healthz", "/setup"]
+    "run_worker_first": ["/api/*", "/share/*", "/tg/*", "/healthz", "/setup", "/gen"]
   },
   "alias": {
     "fs": "./cloudflare/shims/fs.js",
@@ -25,5 +25,6 @@
     "WEBAPP_URL": "https://fruit-blitz.vladgol2284.workers.dev",
     "BOT_USERNAME": "game_crashfr_bot"
   },
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }

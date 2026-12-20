@@ -132,6 +132,18 @@ export class Game extends DurableObject {
 
 export default {
   async fetch(request, env) {
+    // Служебная генерация картинок для графики игры (Workers AI). Доступ только по ключу разработки.
+    const url = new URL(request.url);
+    if (url.pathname === '/gen') {
+      if (!env.GEN_KEY || request.headers.get('x-gen-key') !== env.GEN_KEY || request.method !== 'POST') return new Response('not found', { status: 404 });
+      try {
+        const model = url.searchParams.get('model') || '@cf/black-forest-labs/flux-2-klein-9b';
+        const out = await env.AI.run(model, { multipart: { body: request.body, contentType: request.headers.get('content-type') } });
+        const b64 = out && (out.image || (out.result && out.result.image));
+        if (!b64) return Response.json({ error: 'нет картинки', out: JSON.stringify(out).slice(0, 300) }, { status: 502 });
+        return new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png' } });
+      } catch (e) { return Response.json({ error: String(e && e.message || e) }, { status: 500 }); }
+    }
     return env.GAME.get(env.GAME.idFromName('main')).fetch(request);
   }
 };
