@@ -1,0 +1,8 @@
+# Вариант стиля C — сочная акварель с контуром, версия 1. Подставляются {object}, {color}, {key}.
+# Первая фишка генерируется без образца (input_image не передаётся): это она станет образцом.
+A single {object}, {color}, juicy saturated watercolor game icon with a bold dark ink outline,
+flat hand-painted shading with visible soft brush gradients, rounded chunky shape,
+one soft highlight at the upper left, a tiny golden sparkle at the upper right,
+front view, centered, fills 80% of the frame, perfectly flat even {key} background,
+even light, no rim light, no backlight, no glow, no paper texture, no paint splashes outside the object,
+no shadow on the background, no text, no face
