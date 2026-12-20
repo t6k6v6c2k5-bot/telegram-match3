@@ -5,3 +5,5 @@ data/
 cloudflare/dist/
 .wrangler/
 .dev.vars
+__pycache__/
+node_modules/

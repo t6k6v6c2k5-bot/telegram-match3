@@ -24,7 +24,7 @@
 ## Окружение
 
 - Python 3.11+, `pip install -r tools/art/requirements.txt`. Node 20+, `npm ci`.
-- Проверка ворот вырезки: `python3 tools/art/test_gates.py` → `ok 18/18`.
+- Проверка ворот вырезки: `python3 tools/art/test_gates.py` → код 0 и строка «ложные пропуски: 0».
 - Вырезать картинку: `python3 tools/art/cut.py вход.png выход.png 256` — печатает числа, код 2 означает отказ.
 - Какой фон просить у генератора: `python3 tools/art/cut.py --key "#C9A24B,#3A1F7A"`.
 - Старые тесты первой части: `npm test` (к новой игре не относятся).
