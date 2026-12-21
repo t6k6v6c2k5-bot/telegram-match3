@@ -1,0 +1,41 @@
+{
+  "id": 11,
+  "version": 1,
+  "band": "ramp",
+  "role": "normal",
+  "note": "Пять видов фишек, срезанные углы",
+  "width": 7,
+  "height": 7,
+  "colors": 5,
+  "moves": 14,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 33
+    },
+    {
+      "type": "collect",
+      "color": 4,
+      "count": 33
+    }
+  ],
+  "layout": [
+    "#.....#",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "#.....#"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

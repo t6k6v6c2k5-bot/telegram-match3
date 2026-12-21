@@ -1,0 +1,48 @@
+{
+  "id": 14,
+  "version": 1,
+  "band": "ramp",
+  "role": "normal",
+  "note": "Кольцо 8×8, шесть видов, три цели",
+  "width": 8,
+  "height": 8,
+  "colors": 6,
+  "moves": 14,
+  "chargeThreshold": 30,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 17
+    },
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 17
+    },
+    {
+      "type": "collect",
+      "color": 3,
+      "count": 17
+    }
+  ],
+  "layout": [
+    "........",
+    "........",
+    "........",
+    "...##...",
+    "...##...",
+    "........",
+    "........",
+    "........"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "lightning"
+}

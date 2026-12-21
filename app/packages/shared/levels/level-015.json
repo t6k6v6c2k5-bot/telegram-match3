@@ -1,0 +1,47 @@
+{
+  "id": 15,
+  "version": 1,
+  "band": "ramp",
+  "role": "easy",
+  "note": "Широкое поле 7×6, лёд внизу и одна цель",
+  "width": 7,
+  "height": 6,
+  "colors": 5,
+  "moves": 18,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "collect",
+      "color": 3,
+      "count": 35
+    }
+  ],
+  "layout": [
+    "#.....#",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "...#..."
+  ],
+  "ice": [
+    "0000000",
+    "0000000",
+    "0000000",
+    "0000000",
+    "1110111",
+    "1110111"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "lightning"
+}

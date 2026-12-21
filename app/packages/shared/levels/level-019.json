@@ -1,0 +1,57 @@
+{
+  "id": 19,
+  "version": 1,
+  "band": "ramp",
+  "role": "normal",
+  "note": "Плюс 8×8, лёд в середине и две цели",
+  "width": 8,
+  "height": 8,
+  "colors": 6,
+  "moves": 18,
+  "chargeThreshold": 30,
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "collect",
+      "color": 4,
+      "count": 25
+    },
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 25
+    }
+  ],
+  "layout": [
+    "##....##",
+    "#......#",
+    "........",
+    "........",
+    "........",
+    "........",
+    "#......#",
+    "##....##"
+  ],
+  "ice": [
+    "00000000",
+    "00000000",
+    "00000000",
+    "00011000",
+    "00011000",
+    "00000000",
+    "00000000",
+    "00000000"
+  ],
+  "enabledBonuses": [
+    "rocket",
+    "bomb"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "lightning"
+}

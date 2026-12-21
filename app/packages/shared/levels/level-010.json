@@ -1,0 +1,51 @@
+{
+  "id": 10,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Урок льда 3: вместе с ракетой",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 18,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 52
+    },
+    {
+      "type": "collect",
+      "color": 3,
+      "count": 52
+    }
+  ],
+  "layout": [
+    "......",
+    "......",
+    "..V...",
+    "......",
+    "......",
+    "......"
+  ],
+  "ice": [
+    "000000",
+    "000000",
+    "000000",
+    "000000",
+    "111111",
+    "222222"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

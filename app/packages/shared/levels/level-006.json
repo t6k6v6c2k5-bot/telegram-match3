@@ -1,0 +1,40 @@
+{
+  "id": 6,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Урок ракеты 3: вместе с разрядом",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 14,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 48
+    },
+    {
+      "type": "collect",
+      "color": 4,
+      "count": 48
+    }
+  ],
+  "layout": [
+    "......",
+    "4414..",
+    "..4...",
+    "......",
+    "......",
+    "......"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

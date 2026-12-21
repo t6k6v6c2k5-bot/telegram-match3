@@ -1,0 +1,40 @@
+{
+  "id": 4,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Урок ракеты 1: в чистом виде",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 14,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 47
+    },
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 47
+    }
+  ],
+  "layout": [
+    "......",
+    "......",
+    ".1121.",
+    "...1..",
+    "......",
+    "......"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

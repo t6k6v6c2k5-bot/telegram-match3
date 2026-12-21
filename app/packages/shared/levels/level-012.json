@@ -1,0 +1,37 @@
+{
+  "id": 12,
+  "version": 1,
+  "band": "ramp",
+  "role": "lesson",
+  "note": "Урок выбора вида разряда: «Вспышка»",
+  "width": 7,
+  "height": 7,
+  "colors": 5,
+  "moves": 16,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 5,
+      "count": 53
+    }
+  ],
+  "layout": [
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "......."
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "flash"
+}

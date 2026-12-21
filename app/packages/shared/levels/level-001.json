@@ -1,0 +1,33 @@
+{
+  "id": 1,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Разряд: первый уровень",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 12,
+  "chargeThreshold": 15,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 47
+    }
+  ],
+  "layout": [
+    "......",
+    "......",
+    "......",
+    "......",
+    "......",
+    "......"
+  ],
+  "enabledBonuses": [],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

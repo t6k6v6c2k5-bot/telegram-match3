@@ -1,0 +1,49 @@
+{
+  "id": 13,
+  "version": 1,
+  "band": "ramp",
+  "role": "normal",
+  "note": "Ромб, лёд в два слоя и одна цель",
+  "width": 7,
+  "height": 7,
+  "colors": 5,
+  "moves": 20,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 45
+    }
+  ],
+  "layout": [
+    "##...##",
+    "#.....#",
+    ".......",
+    ".......",
+    ".......",
+    "#.....#",
+    "##...##"
+  ],
+  "ice": [
+    "0000000",
+    "0000000",
+    "0211120",
+    "0212120",
+    "0211120",
+    "0000000",
+    "0000000"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "lightning"
+}

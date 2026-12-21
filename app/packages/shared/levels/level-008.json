@@ -1,0 +1,41 @@
+{
+  "id": 8,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Урок льда 1: в чистом виде",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 14,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "ice"
+    }
+  ],
+  "layout": [
+    "......",
+    "......",
+    "......",
+    "......",
+    "......",
+    "......"
+  ],
+  "ice": [
+    "000000",
+    "111111",
+    "111111",
+    "111111",
+    "122221",
+    "122221"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}

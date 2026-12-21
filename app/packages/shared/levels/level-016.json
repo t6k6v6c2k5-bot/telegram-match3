@@ -1,0 +1,38 @@
+{
+  "id": 16,
+  "version": 1,
+  "band": "ramp",
+  "role": "lesson",
+  "note": "Урок бомбы 1: в чистом виде",
+  "width": 7,
+  "height": 7,
+  "colors": 5,
+  "moves": 18,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "collect",
+      "color": 2,
+      "count": 64
+    }
+  ],
+  "layout": [
+    ".......",
+    ".......",
+    ".2232..",
+    "...2...",
+    "...2...",
+    ".......",
+    "......."
+  ],
+  "enabledBonuses": [
+    "rocket",
+    "bomb"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning",
+    "flash"
+  ],
+  "recommendedDischarge": "lightning"
+}

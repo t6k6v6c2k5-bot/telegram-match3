@@ -1,0 +1,46 @@
+{
+  "id": 9,
+  "version": 1,
+  "band": "tutorial",
+  "role": "lesson",
+  "note": "Урок льда 2: в простом окружении",
+  "width": 6,
+  "height": 6,
+  "colors": 4,
+  "moves": 18,
+  "chargeThreshold": 20,
+  "goals": [
+    {
+      "type": "ice"
+    },
+    {
+      "type": "collect",
+      "color": 1,
+      "count": 61
+    }
+  ],
+  "layout": [
+    "#....#",
+    "......",
+    "......",
+    "......",
+    "......",
+    "#....#"
+  ],
+  "ice": [
+    "000000",
+    "011110",
+    "012210",
+    "012210",
+    "011110",
+    "000000"
+  ],
+  "enabledBonuses": [
+    "rocket"
+  ],
+  "enabledCombos": [],
+  "dischargeKinds": [
+    "lightning"
+  ],
+  "recommendedDischarge": "lightning"
+}
