@@ -67,7 +67,16 @@ export function evaluate(s: GameState): number {
   for (let i = 0; i < s.goalsLeft.length; i++) left += s.goalsLeft[i];
   const t = s.level.threshold;
   const charge = t > 0 ? Math.floor((s.charge * 300) / t) : 0;
-  return -left * 100 + charge + s.movesLeft * 120 - (s.status === 2 ? 500_000 : 0);
+  // Бонус на поле — тоже польза: жадный бот собирает ракету или бомбу, если видит фигуру.
+  let bonuses = 0;
+  const piece = s.piece;
+  for (let i = 0; i < piece.length; i++) {
+    const p = piece[i];
+    if (p >= 7 && p <= 10) bonuses += p === 10 ? 1000 : p === 9 ? 800 : 450;
+  }
+  // В начале уровня бонус ценнее (успеет сработать с пользой), к концу его пора тратить.
+  bonuses = Math.floor((bonuses * Math.min(s.movesLeft, s.level.def.moves)) / s.level.def.moves);
+  return -left * 100 + charge + bonuses + s.movesLeft * 120 - (s.status === 2 ? 500_000 : 0);
 }
 
 /** Бот не знает будущих фишек: считает на копии с другим состоянием генератора. */

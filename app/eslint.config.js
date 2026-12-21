@@ -14,6 +14,9 @@ const engineDeterminism = [
   },
   { selector: "CallExpression[callee.name=/^(parseFloat|Number)$/]", message: 'Разбор дробей в движке запрещён.' },
   { selector: "NewExpression[callee.name='Date']", message: 'Время в движке запрещено.' },
+  { selector: "MemberExpression[object.name='Number']:not([property.name=/^(isInteger|isSafeInteger|MAX_SAFE_INTEGER)$/])", message: 'Number.* в движке запрещён (дроби).' },
+  { selector: "MemberExpression[property.name=/^(toFixed|toPrecision|toExponential|parseFloat|performance|random)$/]", message: 'Дроби, время и случайность в движке запрещены.' },
+  { selector: "MemberExpression[object.name=/^(globalThis|window|self|global)$/]", message: 'Глобальный объект в движке запрещён.' },
 ];
 
 export default tseslint.config(
@@ -39,6 +42,10 @@ export default tseslint.config(
         { name: 'setInterval', message: 'Время в движке запрещено.' },
         { name: 'crypto', message: 'Внешняя случайность в движке запрещена.' },
         { name: 'parseFloat', message: 'Дроби в движке запрещены.' },
+        { name: 'Infinity', message: 'Дроби в движке запрещены.' },
+        { name: 'NaN', message: 'Дроби в движке запрещены.' },
+        { name: 'globalThis', message: 'Глобальный объект в движке запрещён.' },
+        { name: 'process', message: 'Окружение в движке запрещено.' },
       ],
       'no-restricted-imports': ['error', { patterns: [{ regex: '^[^.]', message: 'Движок ни от чего не зависит.' }, { regex: '^\\.\\./', message: 'Движок не выходит за свой каталог.' }] }],
     },

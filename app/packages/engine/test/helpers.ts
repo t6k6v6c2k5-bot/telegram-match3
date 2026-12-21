@@ -24,6 +24,7 @@ export function lvl(layout: string[], over: Partial<LevelDef> = {}): LevelDef {
     enabledBonuses: ['rocket', 'bomb', 'rainbow'],
     enabledCombos: ['rocketRocket', 'rocketBomb', 'bombBomb', 'rainbowBonus'],
     dischargeKinds: ['lightning', 'flash', 'vortex'],
+    allowDeadStart: true,
     ...over,
   };
 }
@@ -118,6 +119,12 @@ export class Shadow {
         case 'acorn':
           if (this.piece[e.cell] !== ACORN) throw new Error('acorn: в клетке нет жёлудя');
           this.piece[e.cell] = EMPTY;
+          break;
+        case 'undone':
+          this.piece = e.pieces.slice();
+          this.ice = e.ice.slice();
+          this.crate = e.crates.slice();
+          this.chain = e.chains.slice();
           break;
         case 'shuffle':
           e.cells.forEach((c, i) => (this.piece[c] = e.pieces[i]));

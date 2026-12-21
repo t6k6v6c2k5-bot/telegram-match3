@@ -116,6 +116,8 @@ function cloneState(s: GameState): GameState {
     shuffleBoostersUsed: s.shuffleBoostersUsed,
     helpMoves: s.helpMoves,
     movesLeftAtWin: s.movesLeftAtWin,
+    undoUsed: s.undoUsed,
+    prev: null,
   };
 }
 
@@ -785,6 +787,31 @@ function run(state: GameState, action: Action, ev: GameEvent[] | null): GameStat
     ensureMoves({ s, L, ev, gain: false, finale: false });
     return s;
   }
+  if (action.t === 'undo') {
+    if (state.status === STATUS_WON) return reject(state, ev, 'finished');
+    if (state.undoUsed >= 1) return reject(state, ev, 'undoUsed');
+    const prev = state.prev;
+    if (prev === null) return reject(state, ev, state.status === STATUS_PLAYING ? 'nothingToUndo' : 'finished');
+    const s = cloneState(prev);
+    // Генератор не откатывается: повтор того же хода даст другие фишки сверху.
+    s.rng = state.rng;
+    s.undoUsed = 1;
+    if (ev) {
+      ev.push({
+        t: 'undone',
+        pieces: Array.from(s.piece),
+        ice: Array.from(s.ice),
+        crates: Array.from(s.crate),
+        chains: Array.from(s.chain),
+        movesLeft: s.movesLeft,
+        charge: s.charge,
+        threshold: L.threshold,
+        goalsLeft: Array.from(s.goalsLeft),
+        score: s.score,
+      });
+    }
+    return s;
+  }
   if (state.status !== STATUS_PLAYING) return reject(state, ev, 'finished');
 
   if (action.t === 'booster') {
@@ -863,6 +890,7 @@ function run(state: GameState, action: Action, ev: GameEvent[] | null): GameStat
     const color = isChip(moved) ? moved : s.piece[a];
     queue.push(Z_LIGHTNING + s.dischargeKind, b, color);
   } else {
+    s.prev = state.prev === null ? state : { ...state, prev: null };
     s.movesLeft--;
     s.movesUsed++;
     if (ev) ev.push({ t: 'moves', left: s.movesLeft });

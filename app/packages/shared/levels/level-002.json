@@ -3,7 +3,7 @@
   "version": 1,
   "band": "tutorial",
   "role": "lesson",
-  "note": "Разряд + ракета-подарок",
+  "note": "Разряд + ракета-подарок, расписан вручную",
   "width": 6,
   "height": 6,
   "colors": 4,
@@ -13,21 +13,31 @@
     {
       "type": "collect",
       "color": 2,
-      "count": 50
+      "count": 49
     }
   ],
   "layout": [
-    "......",
-    "......",
-    "......",
-    "..H...",
-    "......",
-    "......"
+    "233133",
+    "114311",
+    "41144H",
+    "431442",
+    "242234",
+    "443422"
   ],
   "enabledBonuses": [],
   "enabledCombos": [],
   "dischargeKinds": [
     "lightning"
   ],
-  "recommendedDischarge": "lightning"
+  "recommendedDischarge": "lightning",
+  "hintMoves": [
+    [
+      8,
+      14
+    ],
+    [
+      28,
+      34
+    ]
+  ]
 }

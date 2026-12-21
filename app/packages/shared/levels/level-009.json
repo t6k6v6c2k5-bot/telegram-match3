@@ -8,7 +8,7 @@
   "height": 6,
   "colors": 4,
   "moves": 18,
-  "chargeThreshold": 20,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "ice"
@@ -16,7 +16,7 @@
     {
       "type": "collect",
       "color": 1,
-      "count": 61
+      "count": 52
     }
   ],
   "layout": [
@@ -42,5 +42,6 @@
   "dischargeKinds": [
     "lightning"
   ],
-  "recommendedDischarge": "lightning"
+  "recommendedDischarge": "lightning",
+  "lesson": "ice"
 }

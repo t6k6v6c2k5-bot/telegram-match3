@@ -58,7 +58,7 @@ export function playChaos(def: LevelDef, seed: number): { journal: Journal; outc
     if (s.status === 1) break;
     if (s.status === 2) {
       if (s.loseReason !== 1 || s.extraMovesUsed >= 4 || rng.next(10) < 3) break;
-      action = { t: 'extraMoves' };
+      action = s.undoUsed === 0 && s.prev !== null && rng.next(3) === 0 ? { t: 'undo' } : { t: 'extraMoves' };
     } else {
       const roll = rng.next(100);
       if (roll < 12) {
@@ -70,6 +70,8 @@ export function playChaos(def: LevelDef, seed: number): { journal: Journal; outc
         if (cells.length >= 2) action = { t: 'booster', kind: 'glove', a: cells[rng.next(cells.length)], b: cells[rng.next(cells.length)] };
       } else if (roll < 24) {
         action = { t: 'booster', kind: 'shuffle' };
+      } else if (roll < 30) {
+        action = { t: 'undo' };
       }
       if (!action) {
         const acts = candidates(s);

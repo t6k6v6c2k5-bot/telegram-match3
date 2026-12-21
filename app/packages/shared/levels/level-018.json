@@ -7,45 +7,33 @@
   "width": 7,
   "height": 7,
   "colors": 6,
-  "moves": 16,
-  "chargeThreshold": 20,
+  "moves": 12,
+  "chargeThreshold": 40,
   "goals": [
-    {
-      "type": "ice"
-    },
     {
       "type": "collect",
       "color": 1,
-      "count": 23
+      "count": 15
     },
     {
       "type": "collect",
       "color": 3,
-      "count": 23
+      "count": 15
     },
     {
       "type": "collect",
       "color": 6,
-      "count": 23
+      "count": 15
     }
   ],
   "layout": [
+    "...V...",
     ".......",
-    "..3313.",
-    "....3..",
-    "....3..",
     ".......",
-    "H......",
-    "......."
-  ],
-  "ice": [
-    "0000000",
-    "0000000",
-    "0000000",
-    "0000000",
-    "0000000",
-    "0000000",
-    "0111110"
+    "..3.1..",
+    "332.411",
+    "..3.1..",
+    "..3.1.."
   ],
   "enabledBonuses": [
     "rocket",
@@ -56,5 +44,6 @@
     "lightning",
     "flash"
   ],
-  "recommendedDischarge": "lightning"
+  "recommendedDischarge": "lightning",
+  "lesson": "bomb"
 }

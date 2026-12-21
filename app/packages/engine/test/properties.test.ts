@@ -27,12 +27,13 @@ const LEVELS = golden.levels;
 /** Действие по трём случайным числам: чаще ход, иногда бустер или «+5 ходов». */
 function pick(s: GameState, r: [number, number, number]): Action {
   const n = s.level.n;
-  if (s.status === 2) return { t: 'extraMoves' };
+  if (s.status === 2) return r[0] % 5 === 0 ? { t: 'undo' } : { t: 'extraMoves' };
   const roll = r[0] % 20;
   if (roll === 0) return { t: 'booster', kind: 'hammer', a: r[1] % n };
   if (roll === 1) return { t: 'booster', kind: 'glove', a: r[1] % n, b: r[2] % n };
   if (roll === 2) return { t: 'booster', kind: 'shuffle' };
   if (roll === 3) return { t: 'swap', a: r[1] % n, b: r[2] % n }; // обычно недопустимый
+  if (roll === 4 && r[1] % 3 === 0) return { t: 'undo' };
   const moves = legalMoves(s);
   if (moves.length === 0) return { t: 'booster', kind: 'shuffle' };
   const m = moves[r[1] % moves.length];

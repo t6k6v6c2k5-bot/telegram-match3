@@ -59,3 +59,51 @@ describe('замер replay', () => {
     expect(r.p99Ms).toBeLessThanOrEqual(10);
   });
 });
+
+import { BOT_RANGES } from '@storm/shared';
+import { dischargeCheck, lessonRate, levelFingerprint, quickGate } from '../src/index';
+
+describe('уроки', () => {
+  it('на уроках ракеты, льда и бомбы новое встречается в первые 3 хода жадного бота не реже 90%', () => {
+    const lessons = LEVELS.filter((l) => l.lesson);
+    expect(lessons.map((l) => l.id)).toEqual([4, 5, 6, 8, 9, 10, 16, 17, 18]);
+    for (const level of lessons) {
+      const rate = lessonRate(level, 120) as number;
+      expect(rate, `уровень ${level.id}: ${level.lesson}`).toBeGreaterThanOrEqual(90);
+    }
+    expect(lessonRate(getLevel(7), 5)).toBeNull();
+  });
+});
+
+describe('ворота уровней и отчёт', () => {
+  it('каждый уровень проходит ворота ботов на уменьшенном числе прохождений', () => {
+    const problems = LEVELS.flatMap((l) => quickGate(l));
+    expect(problems).toEqual([]);
+  });
+  it('ворота ловят сломанный уровень', () => {
+    expect(quickGate({ ...getLevel(11), moves: 40 }, 40, 10).length).toBeGreaterThan(0);
+    expect(BOT_RANGES.ramp.weak).toEqual([25, 50]);
+  });
+  it('reports/bots.json посчитан для текущих файлов уровней и версии движка', () => {
+    const report = JSON.parse(fs.readFileSync(new URL('../../../reports/bots.json', import.meta.url), 'utf8')) as {
+      engineVersion: string;
+      runs: number;
+      levels: { id: number; fingerprint: number; accepted: boolean }[];
+    };
+    expect(report.runs).toBeGreaterThanOrEqual(400);
+    expect(report.levels.map((l) => [l.id, l.fingerprint])).toEqual(LEVELS.map((l) => [l.id, levelFingerprint(l)]));
+  });
+});
+
+describe('проверка разряда', () => {
+  it('считает доли побед с разрядом и без, прибавку и сокращение ходов', () => {
+    const r = dischargeCheck(getLevel(3), 30);
+    expect(r.cls).toBe('collect-small');
+    expect(r.threshold).toBe(getLevel(3).chargeThreshold);
+    expect(r.withRate.greedy).toBeGreaterThanOrEqual(r.withoutRate.greedy);
+    expect(r.movesWith).toBeLessThan(r.movesWithout);
+    expect(r.movesCut).toBeGreaterThanOrEqual(8);
+    expect(r.ok).toBe(true);
+    expect(r.upliftLow).toBeLessThanOrEqual(r.uplift);
+  });
+});

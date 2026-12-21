@@ -7,8 +7,8 @@
   "width": 8,
   "height": 8,
   "colors": 6,
-  "moves": 18,
-  "chargeThreshold": 30,
+  "moves": 12,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "ice"
@@ -16,12 +16,12 @@
     {
       "type": "collect",
       "color": 4,
-      "count": 25
+      "count": 14
     },
     {
       "type": "collect",
       "color": 2,
-      "count": 25
+      "count": 14
     }
   ],
   "layout": [

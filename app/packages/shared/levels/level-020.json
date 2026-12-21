@@ -3,12 +3,12 @@
   "version": 1,
   "band": "ramp",
   "role": "normal",
-  "note": "Песочные часы 8×8: шесть видов, лёд и три цели",
+  "note": "Песочные часы 8×8: шесть видов, лёд в середине и три цели",
   "width": 8,
   "height": 8,
   "colors": 6,
-  "moves": 22,
-  "chargeThreshold": 30,
+  "moves": 14,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "ice"
@@ -16,17 +16,17 @@
     {
       "type": "collect",
       "color": 2,
-      "count": 19
+      "count": 15
     },
     {
       "type": "collect",
       "color": 5,
-      "count": 19
+      "count": 15
     },
     {
       "type": "collect",
       "color": 3,
-      "count": 19
+      "count": 15
     }
   ],
   "layout": [
@@ -43,11 +43,11 @@
     "00000000",
     "00000000",
     "00000000",
+    "00011000",
     "00000000",
     "00000000",
     "00000000",
-    "11111111",
-    "11111111"
+    "00000000"
   ],
   "enabledBonuses": [
     "rocket",

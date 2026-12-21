@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "vitest run --coverage",
     "lint": "eslint .",
@@ -12,7 +14,12 @@
     "bots:all": "tsx packages/tools/src/bots-cli.ts --all --runs 400 --report reports/bots.md",
     "tune": "tsx packages/tools/src/tune.ts",
     "golden": "tsx packages/tools/src/make-golden.ts",
-    "bench": "tsx packages/tools/src/bench-replay.ts"
+    "bench": "tsx packages/tools/src/bench-replay.ts",
+    "explore": "tsx packages/tools/src/explore.ts",
+    "discharge:check": "tsx packages/tools/src/discharge-cli.ts",
+    "build:client": "npm run build -w @storm/client",
+    "dev": "npm run dev -w @storm/client",
+    "e2e": "npm run e2e -w @storm/client"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

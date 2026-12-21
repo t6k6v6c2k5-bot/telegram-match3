@@ -8,8 +8,12 @@ import {
   STATUS_LOST,
   STATUS_WON,
   type Action,
+  CRATE,
+  EMPTY,
+  type CompiledLevel,
   type GameEvent,
   type GameState,
+  type HelpLimits,
   type Journal,
   type LevelDef,
   type Outcome,
@@ -39,7 +43,7 @@ export function hashState(s: GameState): number {
   h = mix(h, s.score & 0xffff);
   h = mix(h, s.score >>> 16);
   h = mix(h, s.shufflesUsed | (s.extraMovesUsed << 4) | (s.helpMoves << 8));
-  h = mix(h, s.hammersUsed | (s.glovesUsed << 5) | (s.shuffleBoostersUsed << 10));
+  h = mix(h, s.hammersUsed | (s.glovesUsed << 5) | (s.shuffleBoostersUsed << 10) | (s.undoUsed << 15));
   return h >>> 0;
 }
 
@@ -57,6 +61,7 @@ export function outcomeOf(s: GameState): Outcome {
     glovesUsed: s.glovesUsed,
     shuffleBoostersUsed: s.shuffleBoostersUsed,
     freeShuffles: s.shufflesUsed,
+    undoUsed: s.undoUsed,
     goalsLeft: Array.from(s.goalsLeft),
     hash: hashState(s),
   };
@@ -66,7 +71,7 @@ export function outcomeOf(s: GameState): Outcome {
  * Повторяет журнал прохождения с зерном сервера и возвращает итог.
  * Любое отклонённое действие, чужая версия или журнал длиннее 120 записей — отказ.
  */
-export function replay(def: LevelDef, seed: number, journal: Journal): ReplayResult {
+export function replay(def: LevelDef, seed: number, journal: Journal, limits?: HelpLimits): ReplayResult {
   if (journal.engineVersion !== ENGINE_VERSION) return { ok: false, error: 'engineVersion' };
   if (journal.levelId !== def.id || journal.levelVersion !== def.version) return { ok: false, error: 'levelMismatch' };
   if (journal.baseMoves !== def.moves) return { ok: false, error: 'baseMoves' };
@@ -76,7 +81,19 @@ export function replay(def: LevelDef, seed: number, journal: Journal): ReplayRes
   const help = journal.helpMoves;
   if ((help | 0) !== help || help < 0 || help > MAX_HELP_MOVES) return { ok: false, error: 'badOptions' };
   if (def.dischargeKinds.indexOf(journal.dischargeKind) < 0) return { ok: false, error: 'badOptions' };
-  if (journal.startBonuses && journal.startBonuses.length > 3) return { ok: false, error: 'badOptions' };
+  const bonuses = journal.startBonuses;
+  if (bonuses !== undefined) {
+    if (!Array.isArray(bonuses) || bonuses.length > 3) return { ok: false, error: 'badOptions' };
+    for (const name of bonuses) {
+      if (name !== 'rocket' && name !== 'bomb' && name !== 'rainbow') return { ok: false, error: 'badOptions' };
+      if (def.enabledBonuses.indexOf(name) < 0) return { ok: false, error: 'badOptions' };
+    }
+  }
+  if (limits) {
+    // Помощь защиты от «стены» не больше положенной по числу проигрышей подряд.
+    if (help > limits.maxHelpMoves) return { ok: false, error: 'badOptions' };
+    if (journal.helpBooster === true && !limits.helpBoosterAllowed) return { ok: false, error: 'badOptions' };
+  }
   let s = createLevel(def, seed, {
     dischargeKind: journal.dischargeKind,
     helpMoves: help,
@@ -94,7 +111,7 @@ export function replay(def: LevelDef, seed: number, journal: Journal): ReplayRes
 function runChecked(s: GameState, action: Action): GameState {
   if (action === null || typeof action !== 'object') return s;
   const t = (action as { t?: unknown }).t;
-  if (t !== 'swap' && t !== 'discharge' && t !== 'booster' && t !== 'extraMoves') return s;
+  if (t !== 'swap' && t !== 'discharge' && t !== 'booster' && t !== 'extraMoves' && t !== 'undo') return s;
   if (t === 'booster') {
     const kind = (action as { kind?: unknown }).kind;
     if (kind !== 'hammer' && kind !== 'glove' && kind !== 'shuffle') return s;
@@ -124,22 +141,23 @@ export function newJournal(state: GameState, attempt: number): Journal {
   };
 }
 
-interface Saved {
-  v: string;
-  def: LevelDef;
+interface Packed {
   piece: number[];
   ice: number[];
   crate: number[];
   chain: number[];
   goalsLeft: number[];
   n: number[];
+  prev: Packed | null;
 }
 
-/** Состояние в строку (сохранение при сворачивании Telegram). */
-export function serializeState(s: GameState): string {
-  const saved: Saved = {
-    v: ENGINE_VERSION,
-    def: s.level.def,
+interface Saved extends Packed {
+  v: string;
+  def: LevelDef;
+}
+
+function pack(s: GameState): Packed {
+  return {
     piece: Array.from(s.piece),
     ice: Array.from(s.ice),
     crate: Array.from(s.crate),
@@ -163,33 +181,81 @@ export function serializeState(s: GameState): string {
       s.shuffleBoostersUsed,
       s.helpMoves,
       s.movesLeftAtWin,
+      s.undoUsed,
     ],
+    prev: s.prev ? pack(s.prev) : null,
   };
+}
+
+/** Состояние в строку (сохранение при сворачивании Telegram). */
+export function serializeState(s: GameState): string {
+  const saved: Saved = { v: ENGINE_VERSION, def: s.level.def, ...pack(s) };
   return JSON.stringify(saved);
 }
 
-/** Обратно из строки; бросает ошибку, если строка от другой версии движка или испорчена. */
-export function deserializeState(text: string): GameState {
-  const saved = JSON.parse(text) as Saved;
-  if (saved.v !== ENGINE_VERSION) throw new Error('saved state: engine version mismatch');
-  const level = compileLevel(saved.def);
+function bad(text: string): never {
+  throw new Error('saved state: ' + text);
+}
+
+function intIn(v: unknown, min: number, max: number): boolean {
+  return typeof v === 'number' && v % 1 === 0 && v >= min && v <= max;
+}
+
+function unpack(level: CompiledLevel, p: Packed, depth: number): GameState {
+  if (p === null || typeof p !== 'object') bad('bad fields');
   const size = level.n;
-  for (const arr of [saved.piece, saved.ice, saved.crate, saved.chain]) {
-    if (!Array.isArray(arr) || arr.length !== size) throw new Error('saved state: bad board');
+  for (const arr of [p.piece, p.ice, p.crate, p.chain]) {
+    if (!Array.isArray(arr) || arr.length !== size) bad('bad board');
   }
-  if (!Array.isArray(saved.n) || saved.n.length !== 17 || saved.goalsLeft.length !== saved.def.goals.length) {
-    throw new Error('saved state: bad fields');
+  if (!Array.isArray(p.n) || p.n.length !== 18) bad('bad fields');
+  if (!Array.isArray(p.goalsLeft) || p.goalsLeft.length !== level.def.goals.length) bad('bad fields');
+  const colors = level.def.colors;
+  for (let i = 0; i < size; i++) {
+    const piece = p.piece[i];
+    if (!intIn(piece, 0, CRATE) || !intIn(p.ice[i], 0, 2) || !intIn(p.crate[i], 0, 2) || !intIn(p.chain[i], 0, 1)) bad('bad cell value');
+    if (piece >= 1 && piece <= 6 && piece > colors) bad('bad cell value');
+    if (level.mask[i] === 0 && (piece !== EMPTY || p.ice[i] !== 0 || p.crate[i] !== 0 || p.chain[i] !== 0)) bad('piece outside the board');
+    if ((piece === CRATE) !== p.crate[i] > 0) bad('bad crate');
+    if (p.chain[i] === 1 && !(piece >= 1 && piece <= 6)) bad('bad chain');
   }
-  for (const v of saved.n) if (typeof v !== 'number' || ((v | 0) !== v && v >>> 0 !== v)) throw new Error('saved state: bad number');
-  const n = saved.n;
+  for (const g of p.goalsLeft) if (!intIn(g, 0, 32767)) bad('bad number');
+  const n = p.n;
+  const limits: [number, number][] = [
+    [0, 4294967295], // rng
+    [0, 2], // status
+    [0, 2], // loseReason
+    [0, 1000], // movesLeft
+    [0, 1000], // movesUsed
+    [0, Math.max(0, level.threshold)], // charge
+    [0, 2], // dischargeKind
+    [0, 1000], // discharges
+    [0, 3], // stars
+    [0, 2000000000], // score
+    [0, 3], // shufflesUsed
+    [0, 4], // extraMovesUsed
+    [0, 20], // hammersUsed
+    [0, 20], // glovesUsed
+    [0, 20], // shuffleBoostersUsed
+    [0, 5], // helpMoves
+    [0, 1000], // movesLeftAtWin
+    [0, 1], // undoUsed
+  ];
+  for (let i = 0; i < limits.length; i++) if (!intIn(n[i], limits[i][0], limits[i][1])) bad('bad number');
+  if ((n[1] === 2) !== (n[2] !== 0)) bad('bad number');
+  if (level.def.dischargeKinds.indexOf(dischargeKindName(n[6])) < 0) bad('bad number');
+  let prev: GameState | null = null;
+  if (p.prev !== null && p.prev !== undefined) {
+    if (depth > 0) bad('bad fields');
+    prev = unpack(level, p.prev, depth + 1);
+  }
   return {
     level,
-    piece: Int8Array.from(saved.piece),
-    ice: Int8Array.from(saved.ice),
-    crate: Int8Array.from(saved.crate),
-    chain: Int8Array.from(saved.chain),
-    goalsLeft: Int16Array.from(saved.goalsLeft),
-    rng: n[0] >>> 0,
+    piece: Int8Array.from(p.piece),
+    ice: Int8Array.from(p.ice),
+    crate: Int8Array.from(p.crate),
+    chain: Int8Array.from(p.chain),
+    goalsLeft: Int16Array.from(p.goalsLeft),
+    rng: n[0],
     status: n[1],
     loseReason: n[2],
     movesLeft: n[3],
@@ -206,5 +272,15 @@ export function deserializeState(text: string): GameState {
     shuffleBoostersUsed: n[14],
     helpMoves: n[15],
     movesLeftAtWin: n[16],
+    undoUsed: n[17],
+    prev,
   };
+}
+
+/** Обратно из строки; бросает ошибку, если строка от другой версии движка или значения недопустимы. */
+export function deserializeState(text: string): GameState {
+  const saved = JSON.parse(text) as Saved;
+  if (saved === null || typeof saved !== 'object') bad('bad fields');
+  if (saved.v !== ENGINE_VERSION) bad('engine version mismatch');
+  return unpack(compileLevel(saved.def), saved, 0);
 }

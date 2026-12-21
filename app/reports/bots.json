@@ -1,0 +1,106 @@
+{
+  "engineVersion": "storm-engine-1",
+  "runs": 400,
+  "levels": [
+    {
+      "id": 1,
+      "fingerprint": 2283483468,
+      "accepted": true
+    },
+    {
+      "id": 2,
+      "fingerprint": 4117194369,
+      "accepted": true
+    },
+    {
+      "id": 3,
+      "fingerprint": 842915800,
+      "accepted": true
+    },
+    {
+      "id": 4,
+      "fingerprint": 31807668,
+      "accepted": true
+    },
+    {
+      "id": 5,
+      "fingerprint": 1722407804,
+      "accepted": true
+    },
+    {
+      "id": 6,
+      "fingerprint": 1751597801,
+      "accepted": true
+    },
+    {
+      "id": 7,
+      "fingerprint": 2886252679,
+      "accepted": true
+    },
+    {
+      "id": 8,
+      "fingerprint": 978854374,
+      "accepted": true
+    },
+    {
+      "id": 9,
+      "fingerprint": 1421079204,
+      "accepted": true
+    },
+    {
+      "id": 10,
+      "fingerprint": 312485310,
+      "accepted": true
+    },
+    {
+      "id": 11,
+      "fingerprint": 1051318206,
+      "accepted": true
+    },
+    {
+      "id": 12,
+      "fingerprint": 2134726571,
+      "accepted": true
+    },
+    {
+      "id": 13,
+      "fingerprint": 1985127415,
+      "accepted": true
+    },
+    {
+      "id": 14,
+      "fingerprint": 1982848730,
+      "accepted": true
+    },
+    {
+      "id": 15,
+      "fingerprint": 4241858343,
+      "accepted": true
+    },
+    {
+      "id": 16,
+      "fingerprint": 983080429,
+      "accepted": true
+    },
+    {
+      "id": 17,
+      "fingerprint": 770560365,
+      "accepted": true
+    },
+    {
+      "id": 18,
+      "fingerprint": 2282480013,
+      "accepted": true
+    },
+    {
+      "id": 19,
+      "fingerprint": 3451134344,
+      "accepted": true
+    },
+    {
+      "id": 20,
+      "fingerprint": 1195528350,
+      "accepted": true
+    }
+  ]
+}

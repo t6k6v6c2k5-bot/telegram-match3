@@ -1,0 +1,574 @@
+{
+ "title.game": {
+  "t": "Juicy Thunder",
+  "note": "Название игры на заставке и главной",
+  "max": 20
+ },
+ "title.tagline": {
+  "t": "Match three. Charge up. Zap!",
+  "note": "Слоган под названием",
+  "max": 40
+ },
+ "title.hero": {
+  "t": "Rumble",
+  "note": "Имя героя",
+  "max": 11
+ },
+ "splash.loading": {
+  "t": "Loading",
+  "note": "Заставка: идёт загрузка",
+  "max": 13
+ },
+ "voice.first_launch": {
+  "t": "Hi! I'm Rumble. Match three!",
+  "note": "Громыч: первый запуск",
+  "max": 40
+ },
+ "voice.charge_almost": {
+  "t": "Almost there!",
+  "note": "Громыч: заряд почти полон",
+  "max": 21
+ },
+ "voice.charge_full": {
+  "t": "Charged! Zap!",
+  "note": "Громыч: заряд полон",
+  "max": 21
+ },
+ "voice.discharge": {
+  "t": "Zap!",
+  "note": "Громыч: разряд",
+  "max": 12
+ },
+ "voice.cascade3": {
+  "t": "Now that's a storm!",
+  "note": "Громыч: каскад ×3",
+  "max": 28
+ },
+ "voice.cascade5": {
+  "t": "Dazzling!",
+  "note": "Громыч: каскад ×5",
+  "max": 15
+ },
+ "voice.win1": {
+  "t": "Cleared!",
+  "note": "Громыч: победа, 1 искра",
+  "max": 15
+ },
+ "voice.win2": {
+  "t": "Nice one!",
+  "note": "Громыч: победа, 2 искры",
+  "max": 15
+ },
+ "voice.win3": {
+  "t": "The greenhouse is alive!",
+  "note": "Громыч: победа, 3 искры",
+  "max": 35
+ },
+ "voice.moves_low": {
+  "t": "Moves left: {n}",
+  "note": "Громыч: мало ходов (один раз, при 5)",
+  "max": 28
+ },
+ "voice.last_move": {
+  "t": "Last move!",
+  "note": "Громыч: последний ход",
+  "max": 21
+ },
+ "voice.no_moves_shuffle": {
+  "t": "No moves — shuffling!",
+  "note": "Громыч: ходов на поле нет",
+  "max": 35
+ },
+ "voice.lose": {
+  "t": "Oops, out of moves!",
+  "note": "Громыч: проигрыш",
+  "max": 28
+ },
+ "voice.offer_moves": {
+  "t": {
+   "one": "{n} more move?",
+   "other": "{n} more moves?"
+  },
+  "note": "Громыч: предложение ходов",
+  "max": 23
+ },
+ "voice.no_lives": {
+  "t": "Out of lives. Back in {time}",
+  "note": "Громыч: нет жизней",
+  "max": 54
+ },
+ "voice.offline_play": {
+  "t": "Offline. Keep playing!",
+  "note": "Громыч: нет сети",
+  "max": 35
+ },
+ "voice.offline_later": {
+  "t": "Offline. Come back later",
+  "note": "Громыч: нет сети там, где она нужна",
+  "max": 35
+ },
+ "voice.error": {
+  "t": "Something broke. Try again?",
+  "note": "Громыч: ошибка",
+  "max": 46
+ },
+ "voice.coins_ok": {
+  "t": "Coins are yours!",
+  "note": "Громыч: монеты начислены",
+  "max": 24
+ },
+ "voice.server_silent": {
+  "t": "No answer yet. Your reward is on its way",
+  "note": "Громыч: сервер не ответил",
+  "max": 56
+ },
+ "voice.session_expired": {
+  "t": "Close the game and reopen it",
+  "note": "Громыч: сессия истекла",
+  "max": 40
+ },
+ "voice.daily_limit": {
+  "t": "That's enough for today. Come back tomorrow",
+  "note": "Громыч: суточный предел",
+  "max": 61
+ },
+ "voice.shop_locked": {
+  "t": "The shop opens at level 6",
+  "note": "Громыч: магазин до уровня 6",
+  "max": 44
+ },
+ "voice.request_done": {
+  "t": "Done — take it!",
+  "note": "Громыч: просьба выполнена",
+  "max": 25
+ },
+ "voice.request_new": {
+  "t": "Help me out today?",
+  "note": "Громыч: новая просьба",
+  "max": 31
+ },
+ "voice.request_remind": {
+  "t": "Give me a hand?",
+  "note": "Громыч: напоминание о просьбе",
+  "max": 34
+ },
+ "voice.gift": {
+  "t": "Here, this is for you!",
+  "note": "Громыч: подарок дня",
+  "max": 32
+ },
+ "voice.new_chapter": {
+  "t": "Look, the sky is changing!",
+  "note": "Громыч: новая глава",
+  "max": 38
+ },
+ "voice.invite": {
+  "t": "Bring a friend to the greenhouse",
+  "note": "Громыч: приглашение друга",
+  "max": 46
+ },
+ "voice.no_friends": {
+  "t": "Nobody yet. Invite the first!",
+  "note": "Громыч: друзей пока нет",
+  "max": 42
+ },
+ "voice.do_better": {
+  "t": "Can you do better?",
+  "note": "Кнопка на карточке результата",
+  "max": 27
+ },
+ "voice.bot_reminder": {
+  "t": "Lives are back. Thunder awaits!",
+  "note": "Напоминание бота",
+  "max": 44
+ },
+ "voice.quit_confirm": {
+  "t": "You'll lose a life. Quit?",
+  "note": "Громыч: выход с уровня",
+  "max": 36
+ },
+ "voice.my_pick": {
+  "t": "My pick",
+  "note": "Метка на карточке вида разряда",
+  "max": 12
+ },
+ "voice.all_done": {
+  "t": "All cleared. More soon!",
+  "note": "Громыч: уровни кончились",
+  "max": 38
+ },
+ "pay.failed": {
+  "t": "Payment failed. No Stars were charged",
+  "note": "Оплата не прошла (нейтрально)",
+  "max": 52
+ },
+ "unit.hour": {
+  "t": "h",
+  "note": "Единица времени: час",
+  "max": 4
+ },
+ "unit.minute": {
+  "t": "min",
+  "note": "Единица времени: минута",
+  "max": 7
+ },
+ "btn.play": {
+  "t": "Play",
+  "note": "Главная кнопка",
+  "max": 11
+ },
+ "btn.next": {
+  "t": "Next",
+  "note": "Окно победы",
+  "max": 11
+ },
+ "btn.more_moves": {
+  "t": "+{n} moves",
+  "note": "Окно проигрыша: добавить ходы",
+  "max": 16,
+  "short": "+{n}"
+ },
+ "btn.retry": {
+  "t": "Retry",
+  "note": "Окно проигрыша",
+  "max": 11
+ },
+ "btn.try_again": {
+  "t": "Try again",
+  "note": "Плашка ошибки",
+  "max": 15
+ },
+ "btn.start": {
+  "t": "Start",
+  "note": "Окно перед уровнем",
+  "max": 11
+ },
+ "btn.claim": {
+  "t": "Claim",
+  "note": "Награда",
+  "max": 12
+ },
+ "btn.resume": {
+  "t": "Resume",
+  "note": "Пауза",
+  "max": 16
+ },
+ "btn.quit": {
+  "t": "Quit",
+  "note": "Пауза",
+  "max": 9
+ },
+ "btn.buy": {
+  "t": "Buy",
+  "note": "Магазин",
+  "max": 11
+ },
+ "btn.invite": {
+  "t": "Invite",
+  "note": "Друзья",
+  "max": 20
+ },
+ "btn.undo": {
+  "t": "Undo move",
+  "note": "Страховка",
+  "max": 17
+ },
+ "btn.skip_level": {
+  "t": "Skip level",
+  "note": "Окно проигрыша",
+  "max": 27
+ },
+ "btn.share_life": {
+  "t": "Share a life",
+  "note": "Друзья",
+  "max": 25
+ },
+ "btn.typo": {
+  "t": "Found a typo",
+  "note": "Настройки",
+  "max": 21
+ },
+ "btn.close": {
+  "t": "Close",
+  "note": "Закрыть окно",
+  "max": 12
+ },
+ "btn.pause": {
+  "t": "Pause",
+  "note": "Подпись кнопки паузы для чтения с экрана",
+  "max": 9
+ },
+ "btn.settings": {
+  "t": "Settings",
+  "note": "Подпись кнопки настроек для чтения с экрана",
+  "max": 15
+ },
+ "hud.moves": {
+  "t": "Moves",
+  "note": "Подпись счётчика ходов",
+  "max": 9
+ },
+ "hud.charge": {
+  "t": "Charge",
+  "note": "Подпись шкалы",
+  "max": 11
+ },
+ "hud.percent": {
+  "t": "{n}%",
+  "note": "Число процентов шкалы",
+  "max": 8
+ },
+ "hud.level": {
+  "t": "Level {n}",
+  "note": "Номер уровня",
+  "max": 17
+ },
+ "fx.cascade": {
+  "t": "×{n}",
+  "note": "Надпись каскада",
+  "max": 8
+ },
+ "goal.collect.1": {
+  "t": {
+   "one": "Collect {n} strawberry",
+   "other": "Collect {n} strawberries"
+  },
+  "note": "Цель: клубника",
+  "max": 35
+ },
+ "goal.collect.2": {
+  "t": {
+   "one": "Collect {n} orange",
+   "other": "Collect {n} oranges"
+  },
+  "note": "Цель: апельсин",
+  "max": 31
+ },
+ "goal.collect.3": {
+  "t": {
+   "one": "Collect {n} banana",
+   "other": "Collect {n} bananas"
+  },
+  "note": "Цель: банан",
+  "max": 28
+ },
+ "goal.collect.4": {
+  "t": {
+   "one": "Collect {n} pear",
+   "other": "Collect {n} pears"
+  },
+  "note": "Цель: груша",
+  "max": 25
+ },
+ "goal.collect.5": {
+  "t": {
+   "one": "Collect {n} blueberry",
+   "other": "Collect {n} blueberries"
+  },
+  "note": "Цель: голубика",
+  "max": 34
+ },
+ "goal.collect.6": {
+  "t": {
+   "one": "Collect {n} grape",
+   "other": "Collect {n} grapes"
+  },
+  "note": "Цель: виноград",
+  "max": 32
+ },
+ "goal.ice": {
+  "t": "Melt ice: {n}",
+  "note": "Цель: лёд",
+  "max": 24
+ },
+ "goal.crates": {
+  "t": "Break crates: {n}",
+  "note": "Цель: ящики",
+  "max": 25
+ },
+ "goal.acorns": {
+  "t": "Collect acorns: {n}",
+  "note": "Цель: жёлуди",
+  "max": 28
+ },
+ "goal.done": {
+  "t": "Goal complete",
+  "note": "Цель выполнена (для чтения с экрана)",
+  "max": 21
+ },
+ "win.title": {
+  "t": "Victory!",
+  "note": "Заголовок окна победы",
+  "max": 13
+ },
+ "win.sparks": {
+  "t": "Sparks",
+  "note": "Подпись награды за уровень",
+  "max": 11
+ },
+ "win.coins": {
+  "t": "Coins",
+  "note": "Подпись монет",
+  "max": 11
+ },
+ "lose.title": {
+  "t": "So close",
+  "note": "Заголовок окна проигрыша",
+  "max": 13
+ },
+ "lose.free": {
+  "t": "Free",
+  "note": "Пометка бесплатных ходов",
+  "max": 15
+ },
+ "lose.dead": {
+  "t": "No moves left on the board",
+  "note": "Проигрыш: на поле нет ходов",
+  "max": 38
+ },
+ "pause.title": {
+  "t": "Paused",
+  "note": "Заголовок паузы",
+  "max": 11
+ },
+ "pick.title": {
+  "t": "Choose your zap",
+  "note": "Заголовок выбора вида разряда",
+  "max": 23
+ },
+ "discharge.lightning": {
+  "t": "Bolt",
+  "note": "Вид разряда",
+  "max": 11
+ },
+ "discharge.flash": {
+  "t": "Flash",
+  "note": "Вид разряда",
+  "max": 12
+ },
+ "discharge.vortex": {
+  "t": "Whirl",
+  "note": "Вид разряда",
+  "max": 9
+ },
+ "discharge.lightning.desc": {
+  "t": "A whole row and column",
+  "note": "Что делает вид разряда",
+  "max": 32
+ },
+ "discharge.flash.desc": {
+  "t": "All fruits of one kind",
+  "note": "Что делает вид разряда",
+  "max": 32
+ },
+ "discharge.vortex.desc": {
+  "t": "A 5×5 square",
+  "note": "Что делает вид разряда",
+  "max": 19
+ },
+ "settings.title": {
+  "t": "Settings",
+  "note": "Заголовок настроек",
+  "max": 15
+ },
+ "settings.lang": {
+  "t": "Language",
+  "note": "Строка языка",
+  "max": 13
+ },
+ "settings.lang.ru": {
+  "t": "Русский",
+  "note": "Название языка",
+  "max": 12
+ },
+ "settings.lang.en": {
+  "t": "English",
+  "note": "Название языка",
+  "max": 12
+ },
+ "settings.sound": {
+  "t": "Sound",
+  "note": "Переключатель",
+  "max": 9
+ },
+ "settings.haptics": {
+  "t": "Vibration",
+  "note": "Переключатель",
+  "max": 15
+ },
+ "settings.voice": {
+  "t": "Rumble's lines",
+  "note": "Переключатель",
+  "max": 23
+ },
+ "settings.motion": {
+  "t": "Reduce motion",
+  "note": "Переключатель",
+  "max": 23
+ },
+ "settings.about": {
+  "t": "About",
+  "note": "Раздел",
+  "max": 12
+ },
+ "settings.on": {
+  "t": "On",
+  "note": "Состояние переключателя",
+  "max": 7
+ },
+ "settings.off": {
+  "t": "Off",
+  "note": "Состояние переключателя",
+  "max": 8
+ },
+ "about.text": {
+  "t": "Match three with a storm: make rows, charge up and zap. Version {v}.",
+  "note": "Об игре",
+  "max": 98
+ },
+ "about.ai": {
+  "t": "The artwork was created with AI.",
+  "note": "Обязательная пометка о графике",
+  "max": 46
+ },
+ "home.lives_full": {
+  "t": "Full",
+  "note": "Счётчик жизней полон",
+  "max": 11
+ },
+ "a11y.lives": {
+  "t": "Lives",
+  "note": "Подпись счётчика",
+  "max": 9
+ },
+ "a11y.coins": {
+  "t": "Coins",
+  "note": "Подпись счётчика",
+  "max": 11
+ },
+ "a11y.sparks": {
+  "t": "Sparks",
+  "note": "Подпись счётчика наград за уровни",
+  "max": 11
+ },
+ "err.rotate": {
+  "t": "Rotate your phone",
+  "note": "Плашка: экран повёрнут",
+  "max": 25
+ },
+ "err.small": {
+  "t": "Window is too small",
+  "note": "Плашка: окно мало",
+  "max": 28
+ },
+ "err.storage": {
+  "t": "Saving is off. Don't close the game until the level ends",
+  "note": "Хранилище отказало",
+  "max": 78
+ },
+ "err.webgl": {
+  "t": "Couldn't start the game",
+  "note": "Графика не запустилась",
+  "max": 40
+ }
+}

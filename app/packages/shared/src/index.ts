@@ -1,5 +1,5 @@
 // Общие типы и данные: уровень, журнал, события, таблицы из ТЗ.
-import { compileLevel, createLevel, type DischargeKind, type LevelDef } from '@storm/engine';
+import { compileLevel, createLevel, replay, type DischargeKind, type Journal, type LevelDef, type ReplayResult } from '@storm/engine';
 import { LEVEL_FILES } from './levels';
 
 export type {
@@ -12,6 +12,7 @@ export type {
   ComboName,
   DischargeKind,
   GameEvent,
+  HelpLimits,
   Goal,
   Journal,
   LevelDef,
@@ -34,6 +35,56 @@ export interface LevelFile extends LevelDef {
   note: string;
   /** Вид разряда, выбранный заранее («Советую»). */
   recommendedDischarge: DischargeKind;
+  /** Урок: что уровень вводит (бот проверяет, что это встречается в первые 3 хода). */
+  lesson?: 'rocket' | 'ice' | 'bomb';
+  /** Ходы-подсказки руки на расписанном вручную уровне: пары клеток [откуда, куда]. */
+  hintMoves?: [number, number][];
+}
+
+export type FieldClass = 'small' | 'large';
+export type GoalClass = 'collect' | 'ice' | 'crates' | 'acorns';
+
+/** Класс поля (ТЗ 3.3): до 49 клеток (7×7) — малое, иначе большое (8×7 — большое). */
+export function fieldClass(level: { width: number; height: number }): FieldClass {
+  return level.width * level.height <= 49 ? 'small' : 'large';
+}
+
+/** Класс цели: самое «тяжёлое» из целей уровня (жёлуди > ящики > лёд > фишки). */
+export function goalClass(level: LevelDef): GoalClass {
+  const has = (t: string): boolean => level.goals.some((g) => g.type === t);
+  return has('acorns') ? 'acorns' : has('crates') ? 'crates' : has('ice') ? 'ice' : 'collect';
+}
+
+/** Класс уровня для порога шкалы: цель × размер поля (всего 8). */
+export function levelClass(level: LevelDef): string {
+  return goalClass(level) + '-' + fieldClass(level);
+}
+
+export interface WallHelp {
+  /** Бесплатные ходы на старте попытки (потолок +5). */
+  moves: number;
+  /** Бесплатный бустер: молоток; на уровнях 1–6, где молотка ещё нет, — бесплатные «+5 ходов». */
+  booster: 'hammer' | 'extraMoves' | null;
+}
+
+/** Помощь защиты от «стены» по числу проигрышей подряд на уровне (ТЗ 5.6). */
+export function helpFor(level: number | { id: number }, lossesInRow: number): WallHelp {
+  const id = typeof level === 'number' ? level : level.id;
+  const n = Math.max(0, Math.floor(lossesInRow));
+  let moves = 0;
+  if (id <= 20) moves = n >= 6 ? 5 : n === 5 ? 4 : n >= 3 ? 3 : n === 2 ? 2 : 0;
+  else moves = n >= 6 ? 4 : n === 5 ? 3 : n >= 3 ? 2 : 0;
+  const booster = n >= 6 ? (id <= 6 ? 'extraMoves' : 'hammer') : null;
+  return { moves: Math.min(5, moves), booster };
+}
+
+/**
+ * Повтор журнала с проверкой помощи защиты: helpMoves и helpBooster из журнала
+ * не больше положенного при данном числе проигрышей подряд (его знает сервер).
+ */
+export function replayChecked(level: LevelDef, seed: number, journal: Journal, lossesInRow: number): ReplayResult {
+  const help = helpFor(level.id, lossesInRow);
+  return replay(level, seed, journal, { maxHelpMoves: help.moves, helpBoosterAllowed: help.booster !== null });
 }
 
 /** Единый порядок ввода нового на поле (ТЗ 5.2). */
@@ -122,3 +173,6 @@ export function validateLevelFile(level: LevelFile): string[] {
   if (text.includes('A') && level.id < INTRO_LEVEL.acorn) add('жёлудь до уровня 41');
   return errors;
 }
+
+export { LOCALES, LANGS, pickLang, translate, formatDuration, formatNumber, placeholders } from './i18n';
+export type { Lang, Locale, LocaleEntry, PluralForms, TextParams } from './i18n';

@@ -28,6 +28,7 @@ describe('эталонные журналы', () => {
     expect(o.some((x) => x.hammersUsed > 0 && x.glovesUsed > 0)).toBe(true);
     expect(o.some((x) => x.shuffleBoostersUsed > 0)).toBe(true);
     expect(o.some((x) => x.extraMovesUsed > 0)).toBe(true);
+    expect(o.some((x) => x.undoUsed > 0)).toBe(true);
     expect(golden.entries.every((e) => e.journal.actions.length <= 120)).toBe(true);
   });
 });

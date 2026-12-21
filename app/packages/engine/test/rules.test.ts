@@ -786,3 +786,167 @@ describe('мелочи', () => {
     expect(ROCKET_V).toBe(8);
   });
 });
+
+describe('«страховка» (undo)', () => {
+  const def = lvl(THREE, { ice: ['00000', '00000', '21200', '00000', '00000'], goals: [{ type: 'collect', color: 1, count: 99 }, { type: 'ice' }] });
+  const swap: Action = { t: 'swap', a: 17, b: 12 };
+  it('возвращает поле, ходы, шкалу и цели к состоянию до последнего хода-обмена', () => {
+    const s0 = createLevel(def, 7);
+    const moved = step(s0, swap).state;
+    const shadow = new Shadow(moved);
+    const r = step(moved, { t: 'undo' });
+    expect(r.events.length).toBe(1);
+    const e = r.events[0];
+    expect(e.t).toBe('undone');
+    if (e.t !== 'undone') return;
+    expect(e.pieces).toEqual(Array.from(s0.piece));
+    expect(e.ice).toEqual(Array.from(s0.ice));
+    expect(e.crates).toEqual(Array.from(s0.crate));
+    expect(e.chains).toEqual(Array.from(s0.chain));
+    expect(e).toMatchObject({ movesLeft: 10, charge: 0, threshold: 20, goalsLeft: [99, 5], score: 0 });
+    shadow.apply(r.events);
+    expect(shadow.matches(r.state)).toBe(true);
+    expect(Array.from(r.state.piece)).toEqual(Array.from(s0.piece));
+    expect(Array.from(r.state.ice)).toEqual(Array.from(s0.ice));
+    expect(Array.from(r.state.goalsLeft)).toEqual([99, 5]);
+    expect(r.state).toMatchObject({ movesLeft: 10, movesUsed: 0, charge: 0, score: 0, undoUsed: 1, status: 0, prev: null });
+    expect(r.state.rng).toBe(moved.rng); // генератор не откатывается
+    expect(outcomeOf(r.state).undoUsed).toBe(1);
+    expect(hashState(r.state)).not.toBe(hashState(s0));
+  });
+  it('только один раз за уровень', () => {
+    let s = step(step(createLevel(def, 7), swap).state, { t: 'undo' }).state;
+    s = step(s, swap).state;
+    const again = step(s, { t: 'undo' });
+    expect(again.events).toEqual([{ t: 'reject', reason: 'undoUsed' }]);
+    expect(again.state).toBe(s);
+  });
+  it('нечего возвращать до первого хода', () => {
+    expect(step(createLevel(def, 7), { t: 'undo' }).events).toEqual([{ t: 'reject', reason: 'nothingToUndo' }]);
+  });
+  it('ход-разряд и ход бустером не возвращаются', () => {
+    const s0 = createLevel(def, 7);
+    const discharged = step(tweak(s0, { charge: 20 }), { t: 'discharge', a: 17, b: 12 }).state;
+    expect(step(discharged, { t: 'undo' }).events[0]).toMatchObject({ reason: 'nothingToUndo' });
+    for (const booster of [{ t: 'booster', kind: 'hammer', a: 0 }, { t: 'booster', kind: 'glove', a: 0, b: 6 }] as Action[]) {
+      const after = step(step(s0, swap).state, booster).state;
+      expect(step(after, { t: 'undo' }).events[0]).toMatchObject({ reason: 'nothingToUndo' });
+    }
+  });
+  it('возвращается предпоследний ход? Нет: только последний', () => {
+    const s0 = createLevel(lvl(['......', '......', '......', '......', '......', '......'], { colors: 4, allowDeadStart: false }), 3);
+    const m1 = legalMoves(s0)[0];
+    const s1 = step(s0, { t: 'swap', a: m1.a, b: m1.b }).state;
+    const m2 = legalMoves(s1).find((m) => !(s1.charge >= 20 && m.match));
+    if (!m2) return;
+    const s2 = step(s1, { t: 'swap', a: m2.a, b: m2.b }).state;
+    const back = step(s2, { t: 'undo' }).state;
+    expect(Array.from(back.piece)).toEqual(Array.from(s1.piece));
+    expect(back.movesUsed).toBe(1);
+  });
+  it('проигрышный последний ход можно вернуть, победный — нет; после «+5 ходов» — тоже нет', () => {
+    const d1 = lvl(THREE, { moves: 1 });
+    const lost = step(createLevel(d1, 7), swap).state;
+    expect(lost.status).toBe(2);
+    const back = step(lost, { t: 'undo' }).state;
+    expect(back).toMatchObject({ status: 0, loseReason: 0, movesLeft: 1 });
+    const extended = step(lost, { t: 'extraMoves' }).state;
+    expect(step(extended, { t: 'undo' }).events[0]).toMatchObject({ reason: 'nothingToUndo' });
+    const won = step(createLevel(lvl(THREE, { goals: [{ type: 'collect', color: 1, count: 3 }] }), 7), swap).state;
+    expect(step(won, { t: 'undo' }).events[0]).toMatchObject({ reason: 'finished' });
+    const dead = tweak(createLevel(lvl(['12', '34']), 1), { status: 2, loseReason: 2 });
+    expect(step(dead, { t: 'undo' }).events[0]).toMatchObject({ reason: 'finished' });
+  });
+  it('запись в журнале повторяется, состояние со «страховкой» сохраняется', () => {
+    const s0 = createLevel(def, 7);
+    const journal = newJournal(s0, 1);
+    journal.actions.push(swap, { t: 'undo' }, swap);
+    let s = s0;
+    for (const a of journal.actions) s = stepQuiet(s, a);
+    expect(replay(def, 7, journal)).toEqual({ ok: true, outcome: outcomeOf(s) });
+    const saved = deserializeState(serializeState(s));
+    expect(saved.prev).not.toBeNull();
+    expect(hashState(saved)).toBe(hashState(s));
+    expect(Array.from((saved.prev as GameState).piece)).toEqual(Array.from((s.prev as GameState).piece));
+    expect(replay(def, 7, { ...journal, actions: [swap, { t: 'undo' }, { t: 'undo' }] })).toMatchObject({ ok: false, index: 2, reason: 'undoUsed' });
+  });
+});
+
+describe('бонусы перед уровнем, помощь защиты, стартовое поле', () => {
+  it('бонус перед уровнем допустим, только если он введён на уровне', () => {
+    const d = lvl(['......', '......', '......', '......', '......', '......'], { colors: 4, enabledBonuses: ['rocket'] });
+    expect(() => createLevel(d, 1, { startBonuses: ['bomb'] })).toThrow(/not introduced/);
+    expect(() => createLevel(d, 1, { startBonuses: ['nuke' as never] })).toThrow(/unknown start bonus/);
+    expect(createLevel(d, 1, { startBonuses: ['rocket'] }).movesLeft).toBe(10);
+    const j = newJournal(createLevel(d, 1), 1);
+    expect(replay(d, 1, { ...j, startBonuses: ['bomb'] })).toEqual({ ok: false, error: 'badOptions' });
+    expect(replay(d, 1, { ...j, startBonuses: ['nuke' as never] })).toEqual({ ok: false, error: 'badOptions' });
+    expect(replay(d, 1, { ...j, startBonuses: 'rocket' as never })).toEqual({ ok: false, error: 'badOptions' });
+    expect(replay(d, 1, { ...j, startBonuses: ['rocket'] }).ok).toBe(true);
+  });
+  it('replay проверяет помощь защиты по потолкам сервера', () => {
+    const d = lvl(['......', '......', '......', '......', '......', '......'], { colors: 4 });
+    const j = newJournal(createLevel(d, 1, { helpMoves: 3 }), 1);
+    expect(replay(d, 1, j, { maxHelpMoves: 3, helpBoosterAllowed: false }).ok).toBe(true);
+    expect(replay(d, 1, j, { maxHelpMoves: 2, helpBoosterAllowed: false })).toEqual({ ok: false, error: 'badOptions' });
+    expect(replay(d, 1, { ...j, helpBooster: true }, { maxHelpMoves: 5, helpBoosterAllowed: false })).toEqual({ ok: false, error: 'badOptions' });
+    expect(replay(d, 1, { ...j, helpBooster: true }, { maxHelpMoves: 5, helpBoosterAllowed: true }).ok).toBe(true);
+  });
+  it('стартовое поле без двух ходов — ошибка, а не молчание', () => {
+    expect(() => createLevel(lvl(['12', '34'], { allowDeadStart: false }), 1)).toThrow(/2 legal moves/);
+    expect(() => createLevel(lvl(['..', '..'], { allowDeadStart: false }), 1)).toThrow(/2 legal moves/);
+    expect(createLevel(lvl(['12', '34']), 1).status).toBe(0);
+    // Три вида на 3×3: заполнение часто не даёт двух ходов — спасает перемешивание или честная ошибка.
+    const tight = lvl(['...', '...', '...'], { colors: 3, allowDeadStart: false });
+    let built = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      try {
+        const s = createLevel(tight, seed);
+        expect(legalMoves(s).length).toBeGreaterThanOrEqual(2);
+        expect(anyMatch(s.piece, s.level)).toBe(false);
+        built++;
+      } catch (e) {
+        expect((e as Error).message).toMatch(/2 legal moves/);
+      }
+    }
+    expect(built).toBeGreaterThan(0);
+  });
+  it('сохранение с недопустимыми значениями отклоняется', () => {
+    const s = createLevel(lvl(board({ 2: '116D4' }), { chains: ['10000', '00000', '00000', '00000', '00000'], ice: ['00000', '00000', '00000', '00000', '00002'] }), 7);
+    const text = serializeState(step(s, { t: 'swap', a: 5, b: 6 }).state === s ? s : s);
+    const edit = (f: (o: { piece: number[]; ice: number[]; crate: number[]; chain: number[]; goalsLeft: number[]; n: number[]; prev: unknown }) => void): (() => unknown) => () => {
+      const o = JSON.parse(text);
+      f(o);
+      return deserializeState(JSON.stringify(o));
+    };
+    expect(edit(() => undefined)).not.toThrow();
+    expect(edit((o) => (o.piece[0] = 13))).toThrow(/cell value/);
+    expect(edit((o) => (o.piece[0] = 1.5))).toThrow(/cell value/);
+    expect(edit((o) => (o.ice[0] = 3))).toThrow(/cell value/);
+    expect(edit((o) => (o.chain[1] = 2))).toThrow(/cell value/);
+    expect(edit((o) => (o.crate[13] = 0))).toThrow(/crate/);
+    expect(edit((o) => (o.piece[0] = 7))).toThrow(/chain/);
+    expect(edit((o) => (o.goalsLeft[0] = -1))).toThrow(/number/);
+    expect(edit((o) => (o.n[1] = 3))).toThrow(/number/);
+    expect(edit((o) => (o.n[1] = 2))).toThrow(/number/); // проигрыш без причины
+    expect(edit((o) => (o.n[5] = 21))).toThrow(/number/); // заряд выше порога
+    expect(edit((o) => (o.n[17] = 2))).toThrow(/number/);
+    expect(edit((o) => (o.n[6] = 5))).toThrow(/number/);
+    expect(edit((o) => (o.goalsLeft = [1, 2]))).toThrow(/fields/);
+    expect(edit((o) => (o.prev = 5))).toThrow(/fields/);
+    expect(() => deserializeState('null')).toThrow(/fields/);
+    const holes = serializeState(createLevel(lvl(['#12', '345', '612']), 1));
+    const o = JSON.parse(holes);
+    o.piece[0] = 2;
+    expect(() => deserializeState(JSON.stringify(o))).toThrow(/outside/);
+    const o2 = JSON.parse(serializeState(createLevel(lvl(['123', '345', '612'], { colors: 6, dischargeKinds: ['lightning'] }), 1)));
+    o2.n[6] = 1;
+    expect(() => deserializeState(JSON.stringify(o2))).toThrow(/number/);
+    const few = JSON.parse(serializeState(createLevel(lvl(['121', '212', '121'], { colors: 2, goals: [{ type: 'collect', color: 1, count: 3 }] }), 1)));
+    few.piece[0] = 5;
+    expect(() => deserializeState(JSON.stringify(few))).toThrow(/cell value/);
+    const nested = JSON.parse(serializeState(step(createLevel(lvl(THREE), 7), { t: 'swap', a: 17, b: 12 }).state));
+    nested.prev.prev = nested.prev;
+    expect(() => deserializeState(JSON.stringify(nested))).toThrow();
+  });
+});

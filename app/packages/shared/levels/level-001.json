@@ -3,7 +3,7 @@
   "version": 1,
   "band": "tutorial",
   "role": "lesson",
-  "note": "Разряд: первый уровень",
+  "note": "Разряд: первый уровень, расписан вручную (каскад ×2 и полная шкала к третьему ходу)",
   "width": 6,
   "height": 6,
   "colors": 4,
@@ -13,21 +13,31 @@
     {
       "type": "collect",
       "color": 1,
-      "count": 47
+      "count": 49
     }
   ],
   "layout": [
-    "......",
-    "......",
-    "......",
-    "......",
-    "......",
-    "......"
+    "422114",
+    "331243",
+    "123411",
+    "433114",
+    "224421",
+    "232241"
   ],
   "enabledBonuses": [],
   "enabledCombos": [],
   "dischargeKinds": [
     "lightning"
   ],
-  "recommendedDischarge": "lightning"
+  "recommendedDischarge": "lightning",
+  "hintMoves": [
+    [
+      8,
+      14
+    ],
+    [
+      28,
+      34
+    ]
+  ]
 }

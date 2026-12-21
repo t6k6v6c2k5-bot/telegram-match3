@@ -8,26 +8,26 @@
   "height": 6,
   "colors": 4,
   "moves": 14,
-  "chargeThreshold": 20,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "collect",
       "color": 3,
-      "count": 49
+      "count": 38
     },
     {
       "type": "collect",
       "color": 4,
-      "count": 49
+      "count": 38
     }
   ],
   "layout": [
     "......",
     "......",
-    "......",
-    ".3343.",
-    "...3..",
-    "......"
+    ".....4",
+    ".....4",
+    "331342",
+    "..3..4"
   ],
   "enabledBonuses": [
     "rocket"
@@ -36,5 +36,6 @@
   "dischargeKinds": [
     "lightning"
   ],
-  "recommendedDischarge": "lightning"
+  "recommendedDischarge": "lightning",
+  "lesson": "rocket"
 }

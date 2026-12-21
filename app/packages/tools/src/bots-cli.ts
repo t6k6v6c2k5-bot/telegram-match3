@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENGINE_VERSION } from '@storm/engine';
 import { BOT_RANGES, LEVELS } from '@storm/shared';
 import { BOT_KINDS, BOT_TITLES } from './bots';
 import { checkLevel, type LevelCheck } from './check';
@@ -59,13 +60,15 @@ function report(checks: LevelCheck[]): string {
   lines.push('');
   lines.push(`Прохождений каждого бота на уровень: ${runs}. В скобках — интервал Уилсона 95%. ✓ — интервал целиком внутри диапазона полосы, расширенного на 2 пункта (ТЗ 5.7); для расчётливого — «не ниже жадного» (с допуском 2 пункта).`);
   lines.push('');
+  lines.push('«Урок» — доля прохождений жадного бота, где новый бонус или препятствие встретились в первые 3 хода (нужно ≥ 90%).');
+  lines.push('');
   lines.push('Диапазоны: уровни 1–10 — слабый 40–70%, жадный 93–100%, сильный 95–100%, разница сильный − слабый ≥ 15 п.; уровни 11–50 — слабый 25–50%, жадный 84–97%, сильный 90–100%, разница ≥ 30 п.');
   lines.push('');
-  lines.push('| Ур. | Ходов | Цель | Слабый | Жадный | Расчётливый | Сильный | Разница | Группы зёрен | Итог |');
-  lines.push('|---|---|---|---|---|---|---|---|---|---|');
+  lines.push('| Ур. | Ходов | Цель | Слабый | Жадный | Расчётливый | Сильный | Разница | Группы зёрен | Урок | Итог |');
+  lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const c of checks) {
     const groups = c.strongGroups.length ? `${Math.min(...c.strongGroups).toFixed(0)}–${Math.max(...c.strongGroups).toFixed(0)}% ${c.groupsOk ? '✓' : '✗'}` : '—';
-    lines.push(`| ${c.id} | ${c.moves} | ${c.goals} | ${cell(c, 'weak')} | ${cell(c, 'greedy')} | ${cell(c, 'calc')} | ${cell(c, 'strong')} | ${pct(c.skillGap)} ${c.skillGapOk ? '✓' : '✗'} | ${groups} | ${c.accepted ? 'принят' : 'не принят'} |`);
+    lines.push(`| ${c.id} | ${c.moves} | ${c.goals} | ${cell(c, 'weak')} | ${cell(c, 'greedy')} | ${cell(c, 'calc')} | ${cell(c, 'strong')} | ${pct(c.skillGap)} ${c.skillGapOk ? '✓' : '✗'} | ${groups} | ${c.lesson === null ? '—' : pct(c.lesson) + '% ' + (c.lesson >= 90 ? '✓' : '✗')} | ${c.accepted ? 'принят' : 'не принят'} |`);
   }
   lines.push('');
   const bad = checks.filter((c) => !c.accepted);
@@ -99,6 +102,10 @@ async function main(): Promise<void> {
   if (reportPath) {
     fs.mkdirSync(path.dirname(path.resolve(reportPath)), { recursive: true });
     fs.writeFileSync(reportPath, text);
+    if (all) {
+      const summary = { engineVersion: ENGINE_VERSION, runs, levels: checks.map((c) => ({ id: c.id, fingerprint: c.fingerprint, accepted: c.accepted })) };
+      fs.writeFileSync(reportPath.replace(/\.md$/, '.json'), JSON.stringify(summary, null, 2) + '\n');
+    }
     console.log('Отчёт записан: ' + reportPath);
   }
 }

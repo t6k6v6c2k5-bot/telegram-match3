@@ -7,18 +7,18 @@
   "width": 7,
   "height": 7,
   "colors": 5,
-  "moves": 14,
-  "chargeThreshold": 20,
+  "moves": 10,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "collect",
       "color": 1,
-      "count": 33
+      "count": 17
     },
     {
       "type": "collect",
       "color": 4,
-      "count": 33
+      "count": 17
     }
   ],
   "layout": [

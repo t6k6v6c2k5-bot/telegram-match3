@@ -139,6 +139,10 @@ export function createLevel(def: LevelDef, seed: number, options?: AttemptOption
   if (!isInt(helpMoves) || helpMoves < 0 || helpMoves > MAX_HELP_MOVES) fail(def, 'bad helpMoves');
   const startBonuses = options?.startBonuses ?? [];
   if (startBonuses.length > 3) fail(def, 'too many start bonuses');
+  for (const name of startBonuses) {
+    if (name !== 'rocket' && name !== 'bomb' && name !== 'rainbow') fail(def, 'unknown start bonus');
+    if (def.enabledBonuses.indexOf(name) < 0) fail(def, 'start bonus is not introduced on this level');
+  }
 
   const n = L.n;
   const piece = new Int8Array(n);
@@ -213,10 +217,13 @@ export function createLevel(def: LevelDef, seed: number, options?: AttemptOption
     shuffleBoostersUsed: 0,
     helpMoves,
     movesLeftAtWin: 0,
+    undoUsed: 0,
+    prev: null,
   };
 
   const colors = def.colors;
-  for (let attempt = 0; attempt < 60; attempt++) {
+  let ready = false;
+  for (let attempt = 0; attempt < 60 && !ready; attempt++) {
     for (const i of random) piece[i] = EMPTY;
     for (const i of random) {
       s.rng = rngAdvance(s.rng);
@@ -227,8 +234,20 @@ export function createLevel(def: LevelDef, seed: number, options?: AttemptOption
         piece[i] = c;
       }
     }
-    if (!anyMatchAmong(piece, L, random) && countMoves(s, 2) >= 512) break;
+    ready = !anyMatchAmong(piece, L, random) && countMoves(s, 2) >= 512;
   }
+  // Не получилось заполнением — перемешиваем случайные клетки; не вышло и так — это ошибка уровня.
+  for (let attempt = 0; attempt < 200 && !ready && random.length > 1; attempt++) {
+    for (let k = random.length - 1; k > 0; k--) {
+      s.rng = rngAdvance(s.rng);
+      const j = rngOutput(s.rng) % (k + 1);
+      const tmp = piece[random[k]];
+      piece[random[k]] = piece[random[j]];
+      piece[random[j]] = tmp;
+    }
+    ready = !anyMatchAmong(piece, L, random) && countMoves(s, 2) >= 512;
+  }
+  if (!ready && def.allowDeadStart !== true) fail(def, 'cannot build a start board with 2 legal moves');
 
   for (const name of startBonuses) {
     const free: number[] = [];

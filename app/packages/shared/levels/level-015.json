@@ -3,12 +3,12 @@
   "version": 1,
   "band": "ramp",
   "role": "easy",
-  "note": "Широкое поле 7×6, лёд внизу и одна цель",
+  "note": "Широкое поле 7×6, лёд в середине и одна цель",
   "width": 7,
   "height": 6,
   "colors": 5,
-  "moves": 18,
-  "chargeThreshold": 20,
+  "moves": 16,
+  "chargeThreshold": 40,
   "goals": [
     {
       "type": "ice"
@@ -16,7 +16,7 @@
     {
       "type": "collect",
       "color": 3,
-      "count": 35
+      "count": 27
     }
   ],
   "layout": [
@@ -31,9 +31,9 @@
     "0000000",
     "0000000",
     "0000000",
+    "0011100",
     "0000000",
-    "1110111",
-    "1110111"
+    "0000000"
   ],
   "enabledBonuses": [
     "rocket"

@@ -53,6 +53,11 @@ export interface LevelDef {
   layout: string[];
   ice?: string[];
   chains?: string[];
+  /**
+   * Разрешить стартовое поле без двух допустимых ходов (только для стендов и тестов).
+   * Без этого флага createLevel бросает ошибку, если не смог собрать поле с 2 ходами.
+   */
+  allowDeadStart?: boolean;
   /** Введённые бонусы: фигура невведённого бонуса бонус не создаёт. */
   enabledBonuses: BonusName[];
   /** Введённые сочетания: невведённое срабатывает как два отдельных бонуса. */
@@ -76,7 +81,9 @@ export type Action =
   | { t: 'booster'; kind: 'hammer'; a: number }
   | { t: 'booster'; kind: 'glove'; a: number; b: number }
   | { t: 'booster'; kind: 'shuffle' }
-  | { t: 'extraMoves' };
+  | { t: 'extraMoves' }
+  /** «Страховка»: вернуть последний обычный ход-обмен, один раз за уровень. */
+  | { t: 'undo' };
 
 export type RejectReason =
   | 'finished' // уровень окончен
@@ -89,7 +96,9 @@ export type RejectReason =
   | 'badTarget' // бустер нельзя применить к этой клетке
   | 'extraMovesNotOffered' // «+5 ходов» доступно только в окне проигрыша
   | 'extraMovesLimit'
-  | 'shuffleFailed';
+  | 'shuffleFailed'
+  | 'undoUsed' // «страховка» уже потрачена
+  | 'nothingToUndo'; // последнее действие — не обычный ход-обмен (разряд, бустер, «+5 ходов») или ходов ещё не было
 
 export type BonusPiece = 'rocketH' | 'rocketV' | 'bomb' | 'rainbow';
 export type ComboFired =
@@ -145,6 +154,22 @@ export type GameEvent =
   | { t: 'endBonus'; cell: number; bonus: BonusPiece }
   /** Добавлены ходы («+5 ходов»). */
   | { t: 'extraMoves'; added: number; left: number; used: number }
+  /**
+   * «Страховка»: последний ход-обмен отменён. Содержимое всех клеток (длина width × height):
+   * pieces — коды, ice — слои льда, crates — удары ящика, chains — цепи. Плюс счётчики после отмены.
+   */
+  | {
+      t: 'undone';
+      pieces: number[];
+      ice: number[];
+      crates: number[];
+      chains: number[];
+      movesLeft: number;
+      charge: number;
+      threshold: number;
+      goalsLeft: number[];
+      score: number;
+    }
   /** Победа. movesLeft — остаток ходов до салюта. */
   | { t: 'win'; stars: number; movesLeft: number; score: number }
   /** Проигрыш (при reason = noMoves можно ответить действием extraMoves). */
@@ -210,6 +235,10 @@ export interface GameState {
   helpMoves: number;
   /** Остаток ходов в момент победы (до салюта). */
   movesLeftAtWin: number;
+  /** Сколько раз использована «страховка» (0 или 1). */
+  undoUsed: number;
+  /** Состояние до последнего обычного хода-обмена (для «страховки») или null. */
+  prev: GameState | null;
 }
 
 export interface StepResult {
@@ -255,6 +284,7 @@ export interface Outcome {
   glovesUsed: number;
   shuffleBoostersUsed: number;
   freeShuffles: number;
+  undoUsed: number;
   goalsLeft: number[];
   /** Отпечаток итогового состояния (беззнаковое 32-битное). */
   hash: number;
@@ -267,6 +297,12 @@ export type ReplayError =
   | 'journalTooLong'
   | 'badOptions'
   | 'illegalAction';
+
+/** Потолки помощи защиты от «стены» для этой попытки (их считает сервер по числу проигрышей подряд). */
+export interface HelpLimits {
+  maxHelpMoves: number;
+  helpBoosterAllowed: boolean;
+}
 
 export type ReplayResult =
   | { ok: true; outcome: Outcome }

@@ -82,3 +82,86 @@ describe('проверка файла уровня', () => {
     expect(() => getLevel(99)).toThrow();
   });
 });
+
+import { step, newJournal } from '@storm/engine';
+import { fieldClass, goalClass, helpFor, levelClass, replayChecked } from '../src/index';
+
+describe('уровни 1–2 расписаны вручную', () => {
+  it('раскладка задана цифрами (кроме ракеты-подарка), есть ходы-подсказки', () => {
+    expect(/^[1-4]+$/.test(getLevel(1).layout.join(''))).toBe(true);
+    expect(/^[1-4H]+$/.test(getLevel(2).layout.join(''))).toBe(true);
+    expect(getLevel(1).hintMoves?.length).toBe(2);
+    expect(getLevel(2).hintMoves?.length).toBe(2);
+  });
+  it('на 200 зёрнах: к третьему ходу был каскад ×2 и шкала с порогом 15 наполнилась', () => {
+    for (const id of [1, 2]) {
+      const level = getLevel(id);
+      expect(level.chargeThreshold).toBe(15);
+      for (let seed = 0; seed < 200; seed++) {
+        let s = createLevel(level, seed * 7919 + id);
+        let cascade = false;
+        let full = false;
+        for (const [a, b] of level.hintMoves as [number, number][]) {
+          const r = step(s, { t: s.charge >= 15 ? 'discharge' : 'swap', a, b });
+          expect(r.state, `уровень ${id}, зерно ${seed}: подсказка недопустима`).not.toBe(s);
+          for (const e of r.events) {
+            if (e.t === 'cleared' && e.step >= 2) cascade = true;
+            if (e.t === 'charge' && e.full) full = true;
+          }
+          s = r.state;
+        }
+        expect(cascade && full, `уровень ${id}, зерно ${seed}`).toBe(true);
+        // Третий ход — разряд: шкала полна и ход с рядом есть.
+        if (s.charge >= 15) expect(legalMoves(s).some((m) => m.match)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('классы уровней', () => {
+  it('до 49 клеток — малое поле, иначе большое', () => {
+    expect(fieldClass({ width: 7, height: 7 })).toBe('small');
+    expect(fieldClass({ width: 8, height: 7 })).toBe('large');
+    expect(fieldClass({ width: 6, height: 6 })).toBe('small');
+    expect(fieldClass({ width: 8, height: 8 })).toBe('large');
+    expect(levelClass(getLevel(17))).toBe('collect-large');
+    expect(goalClass(getLevel(8))).toBe('ice');
+    expect(goalClass({ ...getLevel(8), goals: [{ type: 'acorns' }, { type: 'crates' }] })).toBe('acorns');
+    expect(goalClass({ ...getLevel(8), goals: [{ type: 'ice' }, { type: 'crates' }] })).toBe('crates');
+  });
+  it('внутри класса порог шкалы один (исключение — уровни 1–2 с порогом 15)', () => {
+    const byClass = new Map<string, Set<number>>();
+    for (const l of LEVELS.filter((x) => x.id > 2)) {
+      const set = byClass.get(levelClass(l)) ?? new Set<number>();
+      set.add(l.chargeThreshold);
+      byClass.set(levelClass(l), set);
+    }
+    for (const set of byClass.values()) expect(set.size).toBe(1);
+  });
+});
+
+describe('защита от «стены»', () => {
+  it('таблица помощи для уровней 1–20', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 9].map((n) => helpFor(12, n).moves)).toEqual([0, 0, 2, 3, 3, 4, 5, 5]);
+    expect(helpFor(12, 5).booster).toBeNull();
+    expect(helpFor(12, 6).booster).toBe('hammer');
+    expect(helpFor(7, 6).booster).toBe('hammer');
+  });
+  it('на уровнях 1–6 вместо молотка — бесплатные «+5 ходов»', () => {
+    expect(helpFor(6, 6)).toEqual({ moves: 5, booster: 'extraMoves' });
+    expect(helpFor(getLevel(1), 7)).toEqual({ moves: 5, booster: 'extraMoves' });
+  });
+  it('таблица помощи для уровней 21+', () => {
+    expect([0, 2, 3, 4, 5, 6, 20].map((n) => helpFor(21, n).moves)).toEqual([0, 0, 2, 2, 3, 4, 4]);
+    expect(helpFor(60, 6)).toEqual({ moves: 4, booster: 'hammer' });
+    expect(helpFor(21, -3)).toEqual({ moves: 0, booster: null });
+  });
+  it('replayChecked отклоняет помощь больше положенной', () => {
+    const level = getLevel(12);
+    const journal = newJournal(createLevel(level, 5, { helpMoves: 3 }), 1);
+    expect(replayChecked(level, 5, journal, 3).ok).toBe(true);
+    expect(replayChecked(level, 5, journal, 2)).toEqual({ ok: false, error: 'badOptions' });
+    expect(replayChecked(level, 5, { ...journal, helpBooster: true }, 5)).toEqual({ ok: false, error: 'badOptions' });
+    expect(replayChecked(level, 5, { ...journal, helpBooster: true }, 6).ok).toBe(true);
+  });
+});

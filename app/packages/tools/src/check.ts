@@ -1,6 +1,7 @@
 // Проверка уровня четырьмя ботами по правилам ТЗ 5.7.
 import { BOT_RANGES, type LevelFile } from '@storm/shared';
-import { BOT_KINDS, playLevel, runSeed, type BotKind } from './bots';
+import { createLevel, step, seedFromString } from '@storm/engine';
+import { BOT_KINDS, BotRng, chooseAction, pickDischarge, playLevel, runSeed, type BotKind } from './bots';
 import { wilson } from './stats';
 
 export interface BotResult {
@@ -27,6 +28,9 @@ export interface LevelCheck {
   /** Доли побед сильного бота по 10 группам зёрен. */
   strongGroups: number[];
   groupsOk: boolean;
+  /** Урок: доля прохождений, где новое встретилось в первые 3 хода жадного бота (null — не урок). */
+  lesson: number | null;
+  fingerprint: number;
   accepted: boolean;
   problems: string[];
 }
@@ -87,8 +91,12 @@ export function checkLevel(level: LevelFile, runs: number, kinds: BotKind[] = BO
     if (!skillGapOk) problems.push(`разница сильный − слабый меньше ${ranges.skillGap} п.`);
     if (!groupsOk) problems.push('разброс сильного по группам зёрен больше 10 п.');
   }
+  const lesson = full ? lessonRate(level, runs) : null;
+  if (lesson !== null && lesson < 90) problems.push('урок: новое в первые 3 хода реже 90%');
   return {
     id: level.id,
+    lesson,
+    fingerprint: levelFingerprint(level),
     band: level.band,
     moves: level.moves,
     goals: goalsText(level),
@@ -101,4 +109,63 @@ export function checkLevel(level: LevelFile, runs: number, kinds: BotKind[] = BO
     accepted: problems.length === 0,
     problems,
   };
+}
+
+/**
+ * Проверка урока (ТЗ 5.7): доля прохождений жадного бота, где новый бонус или препятствие
+ * встретились в первые 3 хода (создан или сработал бонус; снят слой льда). Нужно не меньше 90%.
+ */
+export function lessonRate(level: LevelFile, runs: number): number | null {
+  const lesson = level.lesson;
+  if (!lesson) return null;
+  let met = 0;
+  for (let i = 0; i < runs; i++) {
+    const seed = runSeed(level.id, i);
+    let s = createLevel(level, seed, { dischargeKind: pickDischarge(level) });
+    const rng = new BotRng(seed * 31 + 7);
+    let seen = false;
+    for (let move = 0; move < 3 && s.status === 0 && !seen; move++) {
+      const a = chooseAction(s, 'greedy', rng);
+      if (!a) break;
+      const r = step(s, a);
+      s = r.state;
+      for (const e of r.events) {
+        if (lesson === 'ice') seen = seen || (e.t === 'obstacle' && e.kind === 'ice');
+        else if (e.t === 'bonusCreated' || e.t === 'bonus') {
+          seen = seen || (lesson === 'bomb' ? e.bonus === 'bomb' : e.bonus === 'rocketH' || e.bonus === 'rocketV');
+        }
+      }
+    }
+    if (seen) met++;
+  }
+  return (met * 100) / runs;
+}
+
+/** Отпечаток файла уровня: отчёт ботов помнит, для каких именно чисел он посчитан. */
+export function levelFingerprint(level: LevelFile): number {
+  return seedFromString(JSON.stringify(level));
+}
+
+/**
+ * Быстрые ворота для npm test: мало прохождений, поэтому сравниваются точечные доли
+ * с диапазоном полосы, расширенным на slack пунктов.
+ */
+export function quickGate(level: LevelFile, runs = 60, strongRuns = 16, slack = 9): string[] {
+  const r = BOT_RANGES[level.band];
+  const rate = (kind: BotKind, n: number): number => {
+    let wins = 0;
+    for (let i = 0; i < n; i++) if (playLevel(level, runSeed(level.id, i), kind).won) wins++;
+    return (wins * 100) / n;
+  };
+  const problems: string[] = [];
+  const test = (name: string, v: number, range: [number, number]): void => {
+    if (v < range[0] - slack || v > range[1] + slack) problems.push(`уровень ${level.id}: ${name} ${v.toFixed(0)}% вне ${range[0]}–${range[1]}% (±${slack})`);
+  };
+  const weak = rate('weak', runs);
+  const strong = rate('strong', strongRuns);
+  test('слабый', weak, r.weak);
+  test('жадный', rate('greedy', runs), r.greedy);
+  test('сильный', strong, r.strong);
+  if (strong - weak < r.skillGap) problems.push(`уровень ${level.id}: разница сильный − слабый меньше ${r.skillGap} п.`);
+  return problems;
 }
