@@ -261,6 +261,16 @@ def cut(src, size=256, shrink=5):
     lost = np.abs(im - _despill(im, bg, 1.0)).max(-1, keepdims=True)
     k2 = np.clip(lost / 50.0, 0, 1) * near * (weight > 0.05)
     rgb = rgb * (1 - k2) + fill * k2
+    # мелкий полупрозрачный мусор: отдельные пятна (прозрачность > 0,05), не связанные с предметом
+    # удаляются, если нигде не плотнее 0,5 и меньше 0,5% кадра
+    lab2, n2 = ndi.label(alpha > 0.05)
+    debris = 0
+    if n2 > 1:
+        sz = ndi.sum(alpha > 0.05, lab2, np.arange(1, n2 + 1))
+        peak = ndi.maximum(alpha, lab2, np.arange(1, n2 + 1))
+        for i, (v, pk) in enumerate(zip(sz, peak), 1):
+            if pk < 0.5 and v < 0.005 * alpha.size:          # только полупрозрачные и мелкие (< 0,5% кадра)
+                alpha[lab2 == i] = 0; debris += 1
     area = float((alpha > 0.5).mean())
     info = {'bg': bg, 'area': area, 'flat': flat, 'raw_inside': raw_inside, 'raw_fringe': raw_fringe,
             'same': same, 'shrink': shrink, 'scale': float(s)}
