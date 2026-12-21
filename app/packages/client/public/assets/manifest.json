@@ -178,5 +178,45 @@
   "w": 768,
   "h": 1344,
   "kind": "background"
+ },
+ "rumble_surprised": {
+  "w": 384,
+  "h": 384,
+  "kind": "sprite"
+ },
+ "rumble_wink": {
+  "w": 384,
+  "h": 384,
+  "kind": "sprite"
+ },
+ "ice_2": {
+  "w": 256,
+  "h": 256,
+  "kind": "sprite"
+ },
+ "crate_2": {
+  "w": 256,
+  "h": 256,
+  "kind": "sprite"
+ },
+ "bg_sky2": {
+  "w": 768,
+  "h": 1344,
+  "kind": "background"
+ },
+ "bg_sky3": {
+  "w": 768,
+  "h": 1344,
+  "kind": "background"
+ },
+ "bg_sky4": {
+  "w": 768,
+  "h": 1344,
+  "kind": "background"
+ },
+ "bg_sky5": {
+  "w": 768,
+  "h": 1344,
+  "kind": "background"
  }
 }
