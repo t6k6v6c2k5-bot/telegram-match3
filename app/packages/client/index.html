@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>Juicy Thunder</title>
+    <!--tokens-->
+    <script>
+      // Официальный скрипт Telegram грузится не блокируя заставку; вне Telegram или без сети игра его не ждёт.
+      window.__tg = new Promise(function (done) {
+        var s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-web-app.js';
+        s.onload = s.onerror = function () { done(); };
+        document.head.appendChild(s);
+        setTimeout(done, 1500);
+      });
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <div id="splash" class="layer">
+        <img src="./public/assets/rumble_happy.webp" alt="" width="176" height="176" />
+        <h1 class="display" id="splash-title"></h1>
+        <p id="splash-sub"></p>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
