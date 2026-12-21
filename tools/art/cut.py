@@ -181,7 +181,13 @@ def _fit(rgb, alpha, size, margin_clear=MARGIN_CLEAR, bleed=MARGIN_BLEED):
             if got < inner: lo = k
             else: hi = k
         c2, a2 = c2[bb[1]:bb[3], bb[0]:bb[2]], a2[bb[1]:bb[3], bb[0]:bb[2]]
-        if got != inner: raise ValueError('не удалось подогнать размер: %d вместо %d' % (got, inner))
+        if got != inner:
+            # подбор масштаба не сошёлся (длина скачет через нужное число): растягиваем вырезку
+            # по длинной стороне ровно до inner — искажение меньше одного пикселя
+            long_w = a2.shape[1] >= a2.shape[0]
+            w2, h2 = (inner, max(1, round(a2.shape[0] * inner / a2.shape[1]))) if long_w else (max(1, round(a2.shape[1] * inner / a2.shape[0])), inner)
+            c2 = np.asarray(Image.fromarray(c2).resize((w2, h2), Image.LANCZOS))
+            a2 = np.asarray(Image.fromarray(a2).resize((w2, h2), Image.LANCZOS)).copy()
         canvas_c = np.zeros((size, size, 3), np.uint8); canvas_a = np.zeros((size, size), np.uint8)
         oy, ox = (size - a2.shape[0]) // 2, (size - a2.shape[1]) // 2
         canvas_a[oy:oy + a2.shape[0], ox:ox + a2.shape[1]] = a2
