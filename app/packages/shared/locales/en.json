@@ -271,7 +271,8 @@
  "btn.undo": {
   "t": "Undo move",
   "note": "Страховка",
-  "max": 17
+  "max": 17,
+  "short": "Undo"
  },
  "btn.skip_level": {
   "t": "Skip level",
