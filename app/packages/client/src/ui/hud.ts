@@ -6,7 +6,7 @@ import { tokenName } from '../core/tokens';
 import type { AssetName } from '../view/assets';
 import { button, el, iconButton, img, place, t } from './dom';
 
-export type Mood = 'happy' | 'sad' | 'sleepy';
+export type Mood = 'happy' | 'sad' | 'sleepy' | 'surprised' | 'wink';
 const LOW_MOVES = 5;
 const BUBBLE_MS = 2600;
 
@@ -37,7 +37,14 @@ export class Hud {
   private coilRight = img('ui_coil', 'coil right');
   private gauge = el('div', 'gauge', img('ui_coil', 'coil'), el('div', 'track', this.arc, this.tip), this.coilRight, this.pct);
   private rumble = el('div', 'rumble');
-  private moods: Record<Mood, HTMLImageElement> = { happy: img('rumble_happy'), sad: img('rumble_sad', 'hidden'), sleepy: img('rumble_sleepy', 'hidden') };
+  private moods: Record<Mood, HTMLImageElement> = {
+    happy: img('rumble_happy'),
+    sad: img('rumble_sad', 'hidden'),
+    sleepy: img('rumble_sleepy', 'hidden'),
+    surprised: img('rumble_surprised', 'hidden'),
+    wink: img('rumble_wink', 'hidden'),
+  };
+  private moodTimer = 0;
   private mood: Mood = 'happy';
   private bubble = el('div', 'bubble');
   private bubbleTimer = 0;
@@ -55,7 +62,7 @@ export class Hud {
   constructor(onPause: () => void, onUndo: () => void) {
     this.onUndo = onUndo;
     this.top.append(this.goalsBox, this.movesBox, this.gauge);
-    this.rumble.append(this.moods.happy, this.moods.sad, this.moods.sleepy);
+    this.rumble.append(...Object.values(this.moods));
     this.bottom.append(this.levelTag, el('div', 'bottom-right', this.undoBox, iconButton('icon_pause', t('btn.pause'), onPause)));
     this.root.append(this.top, this.rumble, this.bottom);
     this.overlay.append(this.bubble, this.hand, this.toastEl);
@@ -85,8 +92,9 @@ export class Hud {
   setUndo(price: number | null): void {
     this.undoPrice = price;
     this.undoBox.replaceChildren();
+    this.bottom.classList.toggle('has-undo', price !== null);
     if (price === null) return;
-    const b = button('second', t('btn.undo', undefined, true), this.onUndo, img('icon_coin'), el('span', 'tag', String(price)));
+    const b = button('second', t('btn.undo') + ' · ' + price, this.onUndo);
     b.classList.add('small');
     b.setAttribute('aria-label', t('btn.undo'));
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -101,19 +109,21 @@ export class Hud {
     this.levelTag.textContent = t('hud.level', { n: this.levelId });
     this.gauge.setAttribute('aria-label', t('hud.charge'));
     this.setUndo(this.undoPrice);
-    this.goalEls.forEach((g) => g.box.setAttribute('aria-label', goalText(g.goal, Number(g.num.textContent))));
+    this.goalEls.forEach((g) => g.box.setAttribute('aria-label', goalText(g.goal, g.box.classList.contains('done') ? 0 : Number(g.num.textContent))));
   }
 
   /** Значок цели подпрыгивает при каждом продвижении. */
   setGoal(index: number, left: number, animate = true): void {
     const g = this.goalEls[index];
     if (!g) return;
-    g.num.textContent = String(Math.max(0, left));
+    if (left > 0 || !g.box.classList.contains('done')) g.num.textContent = String(Math.max(0, left));
+    if (left > 0) g.box.classList.remove('done');
     g.box.setAttribute('aria-label', goalText(g.goal, left));
     const done = left <= 0;
     if (done && !g.box.classList.contains('done')) {
+      // Отметка «выполнено» встаёт на место числа и на значок не налезает.
       g.box.classList.add('done');
-      g.box.append(img('icon_spark', 'tick'));
+      g.num.replaceChildren(img('icon_spark', 'tick'));
     }
     if (animate && !this.still) gsap.fromTo(g.box, { y: -6, scale: 1.15 }, { y: 0, scale: 1, duration: 0.28, ease: 'back.out(2)', overwrite: true });
   }
@@ -149,7 +159,27 @@ export class Hud {
     return { x: r.left + r.width / 2, y: r.top + r.height * 0.25 };
   }
 
+  /** Изумление — на время: потом Громыч возвращается к прежнему настроению. */
+  surprise(ms = 1600): void {
+    const back = this.mood === 'surprised' ? 'happy' : this.mood;
+    this.setMood('surprised');
+    this.moodTimer = window.setTimeout(() => this.setMood(back === 'sleepy' ? 'happy' : back), ms);
+  }
+
+  /** Пока открыто окно со своим Громычем, Громыч поля скрыт: двух тучек на экране нет. */
+  setRumbleVisible(on: boolean): void {
+    this.rumble.classList.toggle('hidden', !on);
+    this.bubble.classList.toggle('hidden', !on);
+  }
+
+  /** После салюта оставшиеся ходы потрачены: счётчик показывает 0. */
+  finishMoves(): void {
+    this.movesNum.textContent = '0';
+    this.movesBox.classList.remove('low');
+  }
+
   setMood(mood: Mood): void {
+    window.clearTimeout(this.moodTimer);
     if (mood === this.mood) return;
     this.moods[this.mood].classList.add('hidden');
     this.moods[mood].classList.remove('hidden');
@@ -165,7 +195,10 @@ export class Hud {
   /** Реплика Громыча: одна строка рядом с ним, никогда не поверх поля. */
   say(text: string, ms = BUBBLE_MS): void {
     window.clearTimeout(this.bubbleTimer);
-    const span = el('span', text.length > 24 ? 'wrap' : '', text);
+    // Последнее слово не остаётся висеть одно: перед ним неразрывный пробел.
+    const words = text.split(' ');
+    const tied = words.length > 2 ? words.slice(0, -1).join(' ') + '\u00a0' + words[words.length - 1] : text;
+    const span = el('span', text.length > 24 ? 'wrap' : '', tied);
     this.bubble.replaceChildren(span);
     if (!this.still) gsap.fromTo(span, { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.25, ease: 'back.out(1.6)', transformOrigin: '100% 50%' });
     this.cheer();

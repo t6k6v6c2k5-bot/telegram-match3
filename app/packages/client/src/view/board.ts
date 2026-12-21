@@ -30,6 +30,8 @@ export interface BoardHooks {
 
 interface Piece {
   s: Sprite;
+  /** Золотой блик-искра справа сверху: фрукты «заряжены» (ТЗ 0.1). */
+  g: Sprite | null;
   code: number;
   cell: number;
   x: number;
@@ -43,6 +45,10 @@ interface Piece {
 
 const BREATH_MS = 2400;
 const BREATH_AMP = 0.02;
+/** Блик: около 18% клетки (видимая звезда занимает около половины спрайта), мерцание со случайной фазой. */
+const GLINT_SIZE = 0.36;
+const GLINT_AT = 0.24;
+const GLINT_MS = 1700;
 /** Осколок по виду фишки: «капля» у клубники, винограда и голубики, «клин» у апельсина и груши, «искра» у банана. */
 const SHARD: Record<string, GlowKey> = { strawberry: 'drop', grape: 'drop', blueberry: 'drop', orange: 'wedge', pear: 'wedge', banana: 'spark' };
 
@@ -64,6 +70,7 @@ export class BoardView {
   private topRow: Int8Array = new Int8Array(0);
   private byId = new Map<number, Piece>();
   private pool: Sprite[] = [];
+  private glintPool: Sprite[] = [];
   private iceLeft: Int8Array = new Int8Array(0);
   private crateLeft: Int8Array = new Int8Array(0);
   private chainLeft: Int8Array = new Int8Array(0);
@@ -125,12 +132,13 @@ export class BoardView {
     this.l = l;
     for (const p of this.byId.values()) {
       p.s.texture = this.tex(keyOf(p.code));
+      if (p.g) p.g.texture = this.gtex('spark');
       p.x = this.cx(p.cell);
       p.y = this.cy(p.cell);
     }
     for (let i = 0; i < this.cols * this.rows; i++) this.refreshOverlay(i);
     this.setSelected(this.selected);
-    const hot = this.hotSprites.map((s) => Number(s.label));
+    const hot = [...new Set(this.hotSprites.map((s) => Number(s.label)))];
     this.setHot(hot);
     this.showZone(this.zoneCells);
     for (const s of this.pool) s.texture = this.tex('t1');
@@ -154,7 +162,17 @@ export class BoardView {
     s.anchor.set(0.5);
     s.visible = true;
     this.stage.pieces.addChild(s);
-    const p: Piece = { s, code, cell, x: this.cx(cell), y: this.cy(cell), sx: 1, sy: 1, rot: 0, alpha: 1, phase: Math.random() * BREATH_MS };
+    const p: Piece = { s, g: null, code, cell, x: this.cx(cell), y: this.cy(cell), sx: 1, sy: 1, rot: 0, alpha: 1, phase: Math.random() * BREATH_MS };
+    s.tint = WHITE;
+    if (code >= 1 && code <= 6) {
+      const g = this.glintPool.pop() ?? new Sprite();
+      g.texture = this.gtex('spark');
+      g.anchor.set(0.5);
+      g.tint = num('brass-500');
+      g.visible = true;
+      this.stage.glints.addChild(g);
+      p.g = g;
+    }
     this.byId.set(id, p);
     this.sync(p);
     return p;
@@ -165,6 +183,15 @@ export class BoardView {
     p.s.visible = false;
     this.stage.pieces.removeChild(p.s);
     this.pool.push(p.s);
+    this.dropGlint(p);
+  }
+
+  private dropGlint(p: Piece): void {
+    if (!p.g) return;
+    p.g.visible = false;
+    this.stage.glints.removeChild(p.g);
+    this.glintPool.push(p.g);
+    p.g = null;
   }
 
   private take(id: number): Piece | null {
@@ -181,6 +208,18 @@ export class BoardView {
     p.s.scale.set(b * p.sx, b * p.sy);
     p.s.rotation = p.rot + (p.code === ROCKET_H ? Math.PI / 2 : 0);
     p.s.alpha = p.alpha;
+    const g = p.g;
+    if (!g) return;
+    if (p.code < 1 || p.code > 6) {
+      this.dropGlint(p);
+      return;
+    }
+    const c = this.l.cell;
+    const twinkle = this.mode === 'reduced' ? 0.85 : 0.7 + 0.3 * Math.sin(((this.clock + p.phase * 3) / GLINT_MS) * Math.PI * 2);
+    g.blendMode = this.mode === 'light' ? 'normal' : 'add';
+    g.position.set(p.x + c * GLINT_AT * p.sx, p.y - c * GLINT_AT * p.sy);
+    g.scale.set((c * GLINT_SIZE * Math.min(p.sx, p.sy) * (0.85 + 0.15 * twinkle)) / 128);
+    g.alpha = p.alpha * twinkle;
   }
 
   private frame(dtMs: number): void {
@@ -217,16 +256,12 @@ export class BoardView {
     s.tint = tint;
   }
 
-  /** Вторая фаза льда и ящика показана тем же спрайтом с затемнением и числом слоёв. */
+  /** Лёд и ящик: два слоя или удара — целый спрайт, один — треснувший. */
   private refreshOverlay(cell: number): void {
     const ice = this.iceLeft[cell];
-    const crate = this.crateLeft[cell];
-    const dimmed = num('brass-500');
-    this.overlay('ice', cell, ice > 0 ? 'ice' : null, ice > 1 ? 0.92 : 0.7, ice === 1 ? num('cream-50') : WHITE);
+    this.overlay('ice', cell, ice > 1 ? 'ice' : ice === 1 ? 'ice2' : null, 0.85);
     this.overlay('chain', cell, this.chainLeft[cell] > 0 ? 'chain' : null);
-    const layers = Math.max(ice, crate);
-    this.overlay('n', cell, layers > 0 ? (layers > 1 ? 'n2' : 'n1') : null);
-    for (const p of this.byId.values()) if (p.cell === cell && p.code === CRATE) p.s.tint = crate === 1 ? dimmed : WHITE;
+    for (const p of this.byId.values()) if (p.cell === cell && p.code === CRATE) p.s.texture = this.tex(this.crateLeft[cell] === 1 ? 'crate2' : 'crate');
   }
 
   // ——— Подсказки и выбор ———
@@ -281,25 +316,37 @@ export class BoardView {
     if (p) gsap.to(p, { sx: 1.1, sy: 1.1, duration: T.press / 1000, ease: 'power2.out', overwrite: 'auto' });
   }
 
-  /** Фишки, которыми можно сделать разряд, подсвечены (ТЗ 6.5). */
+  /** Фишки, которыми можно сделать разряд, подсвечены тёплым золотым светом с пульсом (ТЗ 6.5). */
   setHot(cells: readonly number[]): void {
     for (const s of this.hotSprites) {
       gsap.killTweensOf(s);
+      gsap.killTweensOf(s.scale);
       s.destroy();
     }
     this.hotSprites = [];
+    const c = this.l ? this.l.cell : 0;
     for (const cell of cells) {
-      const s = new Sprite(this.gtex('flash'));
-      s.anchor.set(0.5);
-      s.label = String(cell);
-      s.tint = num('violet-500');
-      s.blendMode = this.mode === 'light' ? 'normal' : 'add';
-      s.position.set(this.cx(cell), this.cy(cell));
-      s.width = s.height = this.l.cell * 1.5;
-      s.alpha = 0.75;
-      this.stage.hot.addChild(s);
-      this.hotSprites.push(s);
-      if (this.mode !== 'reduced') gsap.to(s, { alpha: 0.35, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+      // Золотое свечение под фишкой и лаймовое кольцо вокруг неё: на фиолетовой подложке видно сразу.
+      const layers: [GlowKey, number, number, number][] = [
+        ['flash', num('brass-500'), 1.9, 1],
+        ['ring', num('lime-400'), 1.18, 0.95],
+      ];
+      for (const [key, tint, size, alpha] of layers) {
+        const s = new Sprite(this.gtex(key));
+        s.anchor.set(0.5);
+        s.label = String(cell);
+        s.tint = tint;
+        s.blendMode = this.mode === 'light' || key === 'ring' ? 'normal' : 'add';
+        s.position.set(this.cx(cell), this.cy(cell));
+        s.width = s.height = c * size;
+        s.alpha = alpha;
+        this.stage.hot.addChild(s);
+        this.hotSprites.push(s);
+        if (this.mode === 'reduced') continue;
+        const k = s.scale.x;
+        gsap.to(s, { alpha: alpha * 0.55, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+        gsap.to(s.scale, { x: k * 1.12, y: k * 1.12, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+      }
     }
   }
 

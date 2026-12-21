@@ -2,11 +2,11 @@
 // Собираются на устройстве под точный размер клетки, поэтому промежуточные уровни текстур не нужны.
 import { Rectangle, Texture } from 'pixi.js';
 import { decode, assetInfo, type AssetName } from './assets';
-import { FONT_DISPLAY, hex, rgba, tokenName, TOK } from '../core/tokens';
+import { tokenName } from '../core/tokens';
 
 export type PieceKey =
   | 't1' | 't2' | 't3' | 't4' | 't5' | 't6'
-  | 'rocket' | 'bomb' | 'rainbow' | 'acorn' | 'crate' | 'ice' | 'chain' | 'n1' | 'n2';
+  | 'rocket' | 'bomb' | 'rainbow' | 'acorn' | 'crate' | 'ice' | 'chain' | 'crate2' | 'ice2';
 
 export type GlowKey = 'spark' | 'wedge' | 'drop' | 'ring' | 'flash';
 
@@ -51,7 +51,7 @@ function finish<K extends string>(canvas: HTMLCanvasElement, keys: readonly K[],
   };
 }
 
-const PIECE_KEYS: readonly PieceKey[] = ['t1', 't2', 't3', 't4', 't5', 't6', 'rocket', 'bomb', 'rainbow', 'acorn', 'crate', 'ice', 'chain', 'n1', 'n2'];
+const PIECE_KEYS: readonly PieceKey[] = ['t1', 't2', 't3', 't4', 't5', 't6', 'rocket', 'bomb', 'rainbow', 'acorn', 'crate', 'ice', 'chain', 'crate2', 'ice2'];
 
 /** Атлас поля: ячейка = клетка × плотность. Бонусы рисуются на латунной подложке. */
 export async function buildPieceAtlas(slot: number): Promise<Atlas<PieceKey>> {
@@ -84,19 +84,9 @@ export async function buildPieceAtlas(slot: number): Promise<Atlas<PieceKey>> {
   await draw(10, 'crate', 0.94);
   await draw(11, 'ice', 0.98);
   await draw(12, 'chain', 0.96);
-  // Число слоёв на льду и ящике — текстом настоящим шрифтом.
-  ctx.font = TOK.font.display.weight + ' ' + Math.round(slot * 0.44) + 'px "' + FONT_DISPLAY + '", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  for (const [i, text] of [[13, '1'], [14, '2']] as [number, string][]) {
-    const [x, y] = at(i);
-    ctx.lineWidth = Math.max(2, slot * 0.1);
-    ctx.strokeStyle = rgba('ink-900', 0.8);
-    ctx.strokeText(text, x + slot * 0.74, y + slot * 0.74);
-    ctx.fillStyle = hex('cream-50');
-    ctx.fillText(text, x + slot * 0.74, y + slot * 0.74);
-  }
+  // Второе состояние: треснувший ящик и треснувший лёд (остался один удар или слой).
+  await draw(13, 'crate_2', 0.94);
+  await draw(14, 'ice_2', 0.98);
   return finish(canvas, PIECE_KEYS, slot, GRID);
 }
 

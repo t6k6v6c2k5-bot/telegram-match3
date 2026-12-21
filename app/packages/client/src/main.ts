@@ -3,27 +3,12 @@ import './styles.css';
 import { ENGINE_VERSION } from '@storm/engine';
 import { pickLang, translate, type Lang } from '@storm/shared';
 import { normalizeProgress, PROGRESS_SCHEMA, type Progress } from './core/progress';
+import { loadPart } from './core/retry';
 import { SlotStore } from './core/save';
 import { createStorage } from './ports/storage';
 import { Telegram } from './ports/telegram';
 
 const SPLASH_MS = 1200;
-const RETRIES = 3;
-
-async function loadPart<T>(load: () => Promise<T>): Promise<T> {
-  // Часть не загрузилась — три повтора.
-  let last: unknown = null;
-  for (let i = 0; i <= RETRIES; i++) {
-    try {
-      return await load();
-    } catch (e) {
-      last = e;
-      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
-    }
-  }
-  throw last;
-}
-
 async function boot(): Promise<void> {
   const started = performance.now();
   const title = document.getElementById('splash-title') as HTMLElement;
@@ -73,11 +58,25 @@ async function boot(): Promise<void> {
       },
     });
   } catch (e) {
-    // Графика или часть игры не запустились: одна фраза и перезапуск по касанию.
-    title.textContent = translate(lang, 'err.webgl');
-    sub.textContent = translate(lang, 'btn.try_again');
-    document.getElementById('splash')?.addEventListener('click', () => location.reload());
+    // Графика или часть игры не запустились: экран «Не получилось запустить игру» с кнопкой «Повторить».
     console.error(e);
+    let splash = document.getElementById('splash');
+    if (!splash) {
+      splash = document.createElement('div');
+      splash.id = 'splash';
+      splash.className = 'layer';
+      document.getElementById('app')?.append(splash);
+    }
+    splash.classList.remove('out');
+    const h = document.createElement('h1');
+    h.className = 'display';
+    h.textContent = translate(lang, 'err.webgl');
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'btn second';
+    again.textContent = translate(lang, 'btn.try_again');
+    again.addEventListener('click', () => location.reload());
+    splash.replaceChildren(h, again);
   }
 }
 

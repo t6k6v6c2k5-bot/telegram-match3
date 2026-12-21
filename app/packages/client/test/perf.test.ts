@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextGfxMode, startGfxMode } from '../src/core/perf';
+import { nextGfxMode, sampleCounts, startGfxMode } from '../src/core/perf';
 import { SHAKE, cascadeShake, shakeAmplitude, shakeInMode, shakeOffset, strongestOffset } from '../src/core/shake';
 import { budgetFor, chipParticles, grantParticles, PARTICLES } from '../src/core/budget';
 import { cascadeNote } from '../src/core/notes';
@@ -34,6 +34,28 @@ describe('переключение графики (ТЗ 8.6)', () => {
     expect(after).toEqual(mode);
     expect(after.fpsSwitches).toBe(1);
     expect(after.lightSwitches).toBe(1);
+  });
+
+  it('второй вход — интервалы между кадрами: медиана больше 25 мс переводит на 30 к/с при быстром скрипте', () => {
+    const fast = new Array(60).fill(4);
+    expect(nextGfxMode(fast, startGfxMode(), new Array(60).fill(16.7))).toEqual(startGfxMode());
+    expect(nextGfxMode(fast, startGfxMode(), new Array(60).fill(25))).toEqual(startGfxMode());
+    expect(nextGfxMode(fast, startGfxMode(), new Array(60).fill(30))).toEqual({ fps: 30, light: false, fpsSwitches: 1, lightSwitches: 0 });
+    // На ровных 30 к/с интервал 33 мс — это норма, лёгкая графика не включается.
+    const at30 = nextGfxMode(fast, startGfxMode(), new Array(60).fill(30));
+    expect(nextGfxMode(fast, at30, new Array(60).fill(33.4)).light).toBe(false);
+    // Интервалы по 70 мс: не держатся и 30 к/с — оба шага сразу.
+    expect(nextGfxMode(fast, startGfxMode(), new Array(60).fill(70))).toEqual({ fps: 30, light: true, fpsSwitches: 1, lightSwitches: 1 });
+    expect(nextGfxMode(fast, at30, new Array(60).fill(70)).light).toBe(true);
+    // Интервалы дрожат вокруг порога — не больше одной смены частоты.
+    const jitter = Array.from({ length: 600 }, (_, i) => (i % 2 === 0 ? 24 : 26));
+    expect(nextGfxMode(new Array(600).fill(4), startGfxMode(), jitter).fpsSwitches).toBeLessThanOrEqual(1);
+  });
+
+  it('первые 2 с уровня и 1 с после возврата из фона в замер не идут', () => {
+    expect(sampleCounts(1999, 5000)).toBe(false);
+    expect(sampleCounts(2000, 999)).toBe(false);
+    expect(sampleCounts(2000, 1000)).toBe(true);
   });
 
   it('быстрые кадры и неполное окно ничего не меняют', () => {

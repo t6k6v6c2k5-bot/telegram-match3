@@ -183,19 +183,28 @@ describe('прогресс: жизни, монеты, окно проигрыш�
     expect(totalSparks(applyWin(again.progress, 2, 2).progress)).toBe(5);
   });
 
-  it('окно проигрыша: бесплатно один раз, затем по 100 монет до трёх раз, только если монет хватает', () => {
-    expect(loseOffer(15, 0, 0, true)).toEqual({ kind: 'free' });
-    expect(loseOffer(15, 1, 99, true)).toEqual({ kind: 'none' });
-    expect(loseOffer(15, 1, 100, true)).toEqual({ kind: 'paid', price: 100 });
+  it('«+5 ходов» по таблице ТЗ 5.5: уровни 1–6 — два бесплатных, платных нет', () => {
+    for (const level of [1, 4, 6]) {
+      expect(loseOffer(level, 0, 0, true)).toEqual({ kind: 'free' });
+      expect(loseOffer(level, 1, 0, true)).toEqual({ kind: 'free' });
+      expect(loseOffer(level, 2, 1000, true)).toEqual({ kind: 'none' });
+    }
+  });
+
+  it('уровни 7–10 — одно бесплатное, платных нет', () => {
+    for (const level of [7, 10]) {
+      expect(loseOffer(level, 0, 0, true)).toEqual({ kind: 'free' });
+      expect(loseOffer(level, 1, 1000, true)).toEqual({ kind: 'none' });
+    }
+  });
+
+  it('с уровня 11 — одно бесплатное и до трёх платных по 100; платное только если монет хватает', () => {
+    expect(loseOffer(11, 0, 0, true)).toEqual({ kind: 'free' });
+    expect(loseOffer(11, 1, 99, true)).toEqual({ kind: 'none' });
+    expect(loseOffer(11, 1, 100, true)).toEqual({ kind: 'paid', price: 100 });
     expect(loseOffer(15, 3, 500, true)).toEqual({ kind: 'paid', price: 100 });
     expect(loseOffer(15, 4, 500, true)).toEqual({ kind: 'none' });
     expect(loseOffer(15, 0, 500, false)).toEqual({ kind: 'none' });
-  });
-
-  it('на уровнях 1–10 окно тихое: без цен', () => {
-    expect(loseOffer(3, 0, 0, true)).toEqual({ kind: 'free' });
-    expect(loseOffer(10, 1, 1000, true)).toEqual({ kind: 'none' });
-    expect(loseOffer(11, 1, 1000, true)).toEqual({ kind: 'paid', price: 100 });
   });
 
   it('«Страховка»: 150 монет, с уровня 7, только если ход можно вернуть и монет хватает', () => {

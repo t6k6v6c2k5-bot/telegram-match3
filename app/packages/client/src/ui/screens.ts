@@ -1,7 +1,7 @@
 // Экраны вне поля: главная, настройки, выбор вида разряда. Грузятся отдельной частью.
 import { formatDuration, type DischargeKind, type Lang } from '@storm/shared';
 import type { Settings } from '../core/progress';
-import { assetUrl } from '../view/assets';
+import { assetUrl, type AssetName } from '../view/assets';
 import { button, el, getLang, iconButton, img, nine, t } from './dom';
 import type { Win, Windows } from './windows';
 
@@ -9,6 +9,8 @@ export interface HomeView {
   level: number;
   /** Все уровни пройдены. */
   allDone: boolean;
+  /** Глава 1–6: небо главной — небо текущей главы. */
+  chapter: number;
   lives: number;
   maxLives: number;
   /** Через сколько мс вернётся жизнь; 0 — полные. */
@@ -39,11 +41,11 @@ export class Home {
 
   constructor() {
     this.root.id = 'home';
-    this.root.style.backgroundImage = 'url("' + assetUrl('bg_sky6') + '")';
     this.root.append(el('div', 'counters'), this.mid, this.bottom);
   }
 
   render(v: HomeView): void {
+    this.root.style.backgroundImage = 'url("' + assetUrl(('bg_sky' + v.chapter) as AssetName) + '")';
     const bar = this.root.firstElementChild as HTMLElement;
     this.lives.box.setAttribute('aria-label', t('a11y.lives'));
     this.coins.box.setAttribute('aria-label', t('a11y.coins'));
@@ -87,9 +89,9 @@ function toggle(on: boolean, onChange: (on: boolean) => void): HTMLButtonElement
 }
 
 export interface SettingsView {
-  settings: Settings;
-  lang: Lang;
-  reduced: boolean;
+  settings: () => Settings;
+  lang: () => Lang;
+  reduced: () => boolean;
   version: string;
   onChange: (patch: Partial<Settings>) => void;
   onClose: () => void;
@@ -97,31 +99,34 @@ export interface SettingsView {
 
 /** Настройки: первая строка — язык; звук, вибрация, реплики, «меньше движения», «Об игре». */
 export function openSettings(w: Windows, v: SettingsView): Win {
-  const seg = el('div', 'seg');
-  const langs: Lang[] = ['ru', 'en'];
-  for (const code of langs) {
-    const b = el('button', code === v.lang ? 'on' : '', t('settings.lang.' + code));
-    b.type = 'button';
-    b.addEventListener('click', () => v.onChange({ lang: code }));
-    seg.append(b);
-  }
-  const row = (label: string, control: HTMLElement): HTMLElement => el('div', 'row', el('span', '', label), control);
-  const rows = el(
-    'div',
-    'rows',
-    row(t('settings.lang'), seg),
-    row(t('settings.sound'), toggle(v.settings.sound, (on) => v.onChange({ sound: on }))),
-    row(t('settings.haptics'), toggle(v.settings.haptics, (on) => v.onChange({ haptics: on }))),
-    row(t('settings.voice'), toggle(v.settings.voice, (on) => v.onChange({ voice: on }))),
-    row(t('settings.motion'), toggle(v.reduced, (on) => v.onChange({ reduceMotion: on }))),
-  );
-  const about = el('div', 'about', el('b', '', t('settings.about')), t('about.text', { v: v.version }) + ' ', t('about.ai'));
-  return w.open({
-    name: 'settings',
-    title: t('settings.title'),
-    body: [rows, about],
-    actions: [button('primary', t('btn.close'), v.onClose)],
-    onBack: v.onClose,
+  return w.open(() => {
+    const settings = v.settings();
+    const seg = el('div', 'seg');
+    const langs: Lang[] = ['ru', 'en'];
+    for (const code of langs) {
+      const b = el('button', code === v.lang() ? 'on' : '', t('settings.lang.' + code));
+      b.type = 'button';
+      b.addEventListener('click', () => v.onChange({ lang: code }));
+      seg.append(b);
+    }
+    const row = (label: string, control: HTMLElement): HTMLElement => el('div', 'row', el('span', '', label), control);
+    const rows = el(
+      'div',
+      'rows',
+      row(t('settings.lang'), seg),
+      row(t('settings.sound'), toggle(settings.sound, (on) => v.onChange({ sound: on }))),
+      row(t('settings.haptics'), toggle(settings.haptics, (on) => v.onChange({ haptics: on }))),
+      row(t('settings.voice'), toggle(settings.voice, (on) => v.onChange({ voice: on }))),
+      row(t('settings.motion'), toggle(v.reduced(), (on) => v.onChange({ reduceMotion: on }))),
+    );
+    const about = el('div', 'about', el('b', '', t('settings.about')), t('about.text', { v: v.version }) + ' ', t('about.ai'));
+    return {
+      name: 'settings',
+      title: t('settings.title'),
+      body: [rows, about],
+      actions: [button('primary', t('btn.close'), v.onClose)],
+      onBack: v.onClose,
+    };
   });
 }
 
@@ -153,37 +158,39 @@ export interface PickView {
 /** Выбор вида разряда перед уровнем: карточки с показом зоны и меткой «Советую». */
 export function openPick(w: Windows, v: PickView): Win {
   let chosen = v.selected;
-  const cards = el('div', 'cards');
-  const paint = (): void => {
-    for (const c of Array.from(cards.children)) {
-      const on = (c as HTMLElement).dataset.kind === chosen;
-      c.classList.toggle('on', on);
-      c.setAttribute('aria-pressed', String(on));
+  return w.open(() => {
+    const cards = el('div', 'cards');
+    const paint = (): void => {
+      for (const c of Array.from(cards.children)) {
+        const on = (c as HTMLElement).dataset.kind === chosen;
+        c.classList.toggle('on', on);
+        c.setAttribute('aria-pressed', String(on));
+      }
+    };
+    for (const kind of v.kinds) {
+      const card = el(
+        'button',
+        'card',
+        kind === v.recommended ? el('span', 'pick', t('voice.my_pick')) : null,
+        demo(kind),
+        el('span', 'name', t('discharge.' + kind)),
+        el('span', 'desc', t('discharge.' + kind + '.desc')),
+      );
+      card.type = 'button';
+      card.dataset.kind = kind;
+      card.addEventListener('click', () => {
+        chosen = kind;
+        paint();
+      });
+      cards.append(card);
     }
-  };
-  for (const kind of v.kinds) {
-    const card = el(
-      'button',
-      'card',
-      kind === v.recommended ? el('span', 'pick', t('voice.my_pick')) : null,
-      demo(kind),
-      el('span', 'name', t('discharge.' + kind)),
-      el('span', 'desc', t('discharge.' + kind + '.desc')),
-    );
-    card.type = 'button';
-    card.dataset.kind = kind;
-    card.addEventListener('click', () => {
-      chosen = kind;
-      paint();
-    });
-    cards.append(card);
-  }
-  paint();
-  return w.open({
-    name: 'pick',
-    title: t('pick.title'),
-    body: [cards],
-    actions: [button('primary', t('btn.play'), () => v.onStart(chosen))],
-    onBack: v.onBack,
+    paint();
+    return {
+      name: 'pick',
+      title: t('pick.title'),
+      body: [cards],
+      actions: [button('primary', t('btn.play'), () => v.onStart(chosen))],
+      onBack: v.onBack,
+    };
   });
 }

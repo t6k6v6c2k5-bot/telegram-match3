@@ -40,7 +40,7 @@
   "max": 12
  },
  "voice.cascade3": {
-  "t": "Now that's a storm!",
+  "t": "Now that's thunder!",
   "note": "Громыч: каскад ×3",
   "max": 28
  },
@@ -128,7 +128,7 @@
   "max": 40
  },
  "voice.daily_limit": {
-  "t": "That's enough for today. Come back tomorrow",
+  "t": "Enough for today. See you tomorrow",
   "note": "Громыч: суточный предел",
   "max": 61
  },
@@ -223,7 +223,10 @@
   "max": 11
  },
  "btn.more_moves": {
-  "t": "+{n} moves",
+  "t": {
+   "one": "+{n} move",
+   "other": "+{n} moves"
+  },
   "note": "Окно проигрыша: добавить ходы",
   "max": 16,
   "short": "+{n}"
@@ -269,10 +272,9 @@
   "max": 20
  },
  "btn.undo": {
-  "t": "Undo move",
-  "note": "Страховка",
-  "max": 17,
-  "short": "Undo"
+  "t": "Safety net",
+  "note": "«Страховка»: вернуть последний ход (кнопка на поле)",
+  "max": 17
  },
  "btn.skip_level": {
   "t": "Skip level",
@@ -285,9 +287,9 @@
   "max": 25
  },
  "btn.typo": {
-  "t": "Found a typo",
+  "t": "Report a typo",
   "note": "Настройки",
-  "max": 21
+  "max": 30
  },
  "btn.close": {
   "t": "Close",
@@ -571,5 +573,10 @@
   "t": "Couldn't start the game",
   "note": "Графика не запустилась",
   "max": 40
+ },
+ "btn.reset_cache": {
+  "note": "Три падения подряд: сбросить кэш, сохранение не трогается",
+  "max": 19,
+  "t": "Clear cache"
  }
 }

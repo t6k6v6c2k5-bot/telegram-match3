@@ -48,15 +48,12 @@ button { font: inherit; color: inherit; border: 0; background: none; margin: 0; 
 .goals { grid-area: goals; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); min-width: 0; }
 .goals.many { flex-wrap: nowrap; gap: var(--s1); }
 .goals.many .goal img.icon { width: var(--icon24); height: var(--icon24); }
-.goals.many .goal img.tick { left: 12px; top: 12px; width: 16px; height: 16px; }
 .tight .goals.many { display: grid; grid-template-columns: auto auto; justify-content: start; gap: var(--s1) var(--s2); }
 .goal { position: relative; display: flex; align-items: center; gap: var(--s1); }
 .goal img.icon { width: var(--icon32); height: var(--icon32); object-fit: contain; }
 .tight .goal img.icon { width: var(--icon24); height: var(--icon24); }
 .goal .num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs20); min-width: 1.3em; font-variant-numeric: tabular-nums; }
-.goal.done .num { opacity: 0.55; }
-.goal img.tick { position: absolute; left: 16px; top: 16px; width: 20px; height: 20px; }
-.tight .goal img.tick { left: 12px; top: 12px; width: 16px; height: 16px; }
+.goal img.tick { width: 20px; height: 20px; object-fit: contain; }
 .moves { grid-area: moves; display: flex; flex-direction: column; align-items: center; min-width: 56px; }
 .moves .cap { font-weight: 800; font-size: var(--fs14); opacity: 0.85; }
 .moves .num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs28); line-height: 1; font-variant-numeric: tabular-nums; }
@@ -90,8 +87,11 @@ button { font: inherit; color: inherit; border: 0; background: none; margin: 0; 
 
 .bottom { position: absolute; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--margin); }
 .bottom-right { display: flex; align-items: center; gap: var(--s2); }
-.undo-box .btn { min-width: 0; padding: var(--s1) var(--s3); }
-.level-tag { font-family: var(--font-display); font-weight: 800; font-size: var(--fs20); padding: var(--s1) var(--s3);
+.undo-box .btn { min-width: 0; padding: var(--s1) var(--s3); font-size: var(--fs14); }
+.tight .bottom.has-undo .level-tag { display: none; }
+.tight .bottom.has-undo { justify-content: flex-end; }
+#home.modal .home-bottom .btn { visibility: hidden; }
+.level-tag { white-space: nowrap; font-family: var(--font-display); font-weight: 800; font-size: var(--fs20); padding: var(--s1) var(--s3);
   background: var(--plate); border-radius: var(--r-button); box-shadow: var(--e1); }
 .icon-btn { position: relative; width: var(--touch); height: var(--touch); display: flex; align-items: center; justify-content: center;
   background-image: var(--img-plate); background-size: 100% 100%; filter: drop-shadow(var(--e2)); transition: transform 0.06s; }
@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; border: 0; background: none; margin: 0; 
 .icon-btn:active { transform: translateY(3px); }
 
 .cascade-label { position: absolute; font-family: var(--font-display); font-weight: 800; font-size: var(--fs40); color: var(--c-lime-400);
-  -webkit-text-stroke: 4px var(--c-ink-900); paint-order: stroke fill; transform: translate(-50%, -50%); white-space: nowrap; }
+  -webkit-text-stroke: var(--outline); paint-order: stroke fill; text-shadow: var(--e2); transform: translate(-50%, -50%); white-space: nowrap; }
 .hand { position: absolute; width: var(--touch); height: var(--touch); margin: 0; filter: drop-shadow(var(--e2)); }
 .toast { position: absolute; left: var(--margin); right: var(--margin); padding: var(--s3) var(--s4); background: var(--c-violet-700);
   border-radius: var(--r-button); box-shadow: var(--e3); outline: 2px solid var(--c-brass-500); outline-offset: -2px; font-weight: 800; text-align: center; }
@@ -151,13 +151,13 @@ button { font: inherit; color: inherit; border: 0; background: none; margin: 0; 
 .still .demo i.z { animation: none; background: var(--c-cream-50); }
 .rows { width: 100%; display: flex; flex-direction: column; gap: var(--s2); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--touch); font-weight: 800; }
-.toggle { position: relative; width: 96px; height: 40px; border-radius: var(--r-panel); background: var(--c-violet-900); outline: 2px solid var(--c-brass-700); outline-offset: -2px;
+.toggle { position: relative; width: 96px; height: var(--touch); border-radius: var(--r-panel); background: var(--c-violet-900); outline: 2px solid var(--c-brass-700); outline-offset: -2px;
   font-family: var(--font-text); font-weight: 800; font-size: var(--fs14); text-align: right; padding: 0 var(--s3) 0 0; color: var(--c-cream-50); }
-.toggle::before { content: ""; position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; border-radius: 50%; background: var(--c-brass-500); transition: left 0.12s; }
+.toggle::before { content: ""; position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; border-radius: 50%; background: var(--c-brass-500); transition: left 0.12s; }
 .toggle.on { background: var(--c-violet-500); text-align: left; padding: 0 0 0 var(--s3); }
-.toggle.on::before { left: 60px; background: var(--c-cream-50); }
+.toggle.on::before { left: 52px; background: var(--c-cream-50); }
 .seg { display: flex; gap: var(--s2); }
-.seg button { min-height: 40px; padding: 0 var(--s3); border-radius: var(--r-button); background: var(--c-violet-900); outline: 2px solid var(--c-brass-700); outline-offset: -2px; font-weight: 800; font-size: var(--fs14); }
+.seg button { min-height: var(--touch); padding: 0 var(--s3); border-radius: var(--r-button); background: var(--c-violet-900); outline: 2px solid var(--c-brass-700); outline-offset: -2px; font-weight: 800; font-size: var(--fs14); }
 .seg button.on { background: var(--c-violet-500); outline-color: var(--c-cream-50); }
 .about { width: 100%; padding: var(--s3); background: var(--c-violet-900); border-radius: var(--r-button); font-size: var(--fs14); }
 .about b { display: block; font-size: var(--fs16); margin: 0 0 var(--s1); }
@@ -198,7 +198,8 @@ button { font: inherit; color: inherit; border: 0; background: none; margin: 0; 
 @media (max-height: 620px) {
   .window { gap: var(--s2); padding: var(--s4) var(--s3) var(--s3); }
   .rows { gap: 0; }
-  .row { min-height: 40px; }
+  .window .mascot { width: 64px; height: 64px; margin: calc(-1 * var(--s3)) 0 0; }
+  .window h2 { font-size: var(--fs20); }
   .about { padding: var(--s2); }
   .home-bottom { padding: var(--s2) var(--margin) var(--s4); }
 }

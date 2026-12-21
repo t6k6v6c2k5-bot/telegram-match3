@@ -62,8 +62,37 @@ describe('тексты (ТЗ 8.1)', () => {
         expect(/(^|[^\p{L}])(вы|вас|вам|ваш\p{L}*)([^\p{L}]|$)/iu.test(text), key).toBe(false);
       }
     }
+    // Английский голос: предел задан длиной — 40 знаков.
+    for (const [key, e] of Object.entries(LOCALES.en)) {
+      if (!key.startsWith('voice.')) continue;
+      for (const text of forms(e)) expect(text.length, key + ': ' + text).toBeLessThanOrEqual(40);
+    }
+    expect(translate('en', 'voice.cascade3')).toBe("Now that's thunder!");
     expect(translate('en', 'voice.first_launch')).toContain('Rumble');
     expect(translate('ru', 'voice.first_launch')).toContain('Громыч');
+  });
+
+  it('игрока не называем по полу: в кнопках и голосе нет глаголов прошедшего времени мужского рода', () => {
+    const past = /(?:^|[^\p{L}])(?:\p{L}+(?:ал|ял|ил|ел|ёл|ул|ыл|ол)|нашёл|шёл)(?:ся)?(?![\p{L}])/iu;
+    for (const [key, e] of Object.entries(LOCALES.ru)) {
+      if (!key.startsWith('voice.') && !key.startsWith('btn.')) continue;
+      for (const text of forms(e)) expect(past.test(text), key + ': ' + text).toBe(false);
+    }
+    expect(past.test('Нашёл опечатку')).toBe(true);
+    expect(past.test('Ты собрал всё')).toBe(true);
+    expect(translate('ru', 'btn.typo')).toBe('Сообщить об опечатке');
+    expect(translate('ru', 'btn.more_moves', { n: 5 })).toBe('+5\u00a0ходов');
+  });
+
+  it('корень «искр» — только в ключах награды за уровень', () => {
+    for (const [key, e] of Object.entries(LOCALES.ru)) {
+      const reward = key === 'win.sparks' || key === 'a11y.sparks';
+      for (const text of forms(e)) expect(/искр/i.test(text) && !reward, key + ': ' + text).toBe(false);
+    }
+    for (const [key, e] of Object.entries(LOCALES.en)) {
+      const reward = key === 'win.sparks' || key === 'a11y.sparks';
+      for (const text of forms(e)) expect(/\bsparks?\b/i.test(text) && !reward, key + ': ' + text).toBe(false);
+    }
   });
 
   it('награда за уровень названа «искры» / Sparks; слова «звёзды» про неё нет', () => {
@@ -93,6 +122,8 @@ describe('тексты (ТЗ 8.1)', () => {
   it('короткая форма для тесных кнопок', () => {
     expect(translate('en', 'btn.more_moves', { n: 5 }, true)).toBe('+5');
     expect(translate('en', 'btn.more_moves', { n: 5 })).toBe('+5\u00a0moves');
+    expect(translate('ru', 'btn.undo')).toBe('Страховка');
+    expect(translate('en', 'btn.undo')).toBe('Safety net');
   });
 
   it('каждый ключ, который просит код, есть в файлах; строк для игрока мимо файлов в коде нет', () => {

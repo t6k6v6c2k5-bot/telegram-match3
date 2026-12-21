@@ -54,7 +54,9 @@ import { Fx } from './view/fx';
 import { Stage } from './view/stage';
 import { el, img, installSprites, setLang, setPressHandler, t } from './ui/dom';
 import { Hud } from './ui/hud';
-import { openLose, openPause, openQuitConfirm, openWin, Windows } from './ui/windows';
+import { openError, openLose, openPause, openQuitConfirm, openWin, Windows } from './ui/windows';
+import { loadPart } from './core/retry';
+import type { AssetName } from './view/assets';
 import type { Home } from './ui/screens';
 
 export interface Boot {
@@ -97,10 +99,20 @@ const IDLE_HINT_MS = 5000;
 const SLEEPY_MS = 15000;
 const CHARGE_ALMOST = 0.8;
 const SETTLE_MS = 1000;
+const SCREEN_SWAP_S = 0.28;
+const CHAPTER_LEVELS = 25;
+const CHAPTERS = 6;
+const CRASH_WINDOW_MS = 30000;
+const CRASH_LIMIT = 3;
+
+/** Глава по номеру уровня: 25 уровней на главу, у каждой своё небо. */
+function chapterOf(level: number): number {
+  return Math.min(CHAPTERS, Math.max(1, Math.ceil(level / CHAPTER_LEVELS)));
+}
 const FIELD_ASSETS = [
   'token_strawberry', 'token_orange', 'token_banana', 'token_pear', 'token_blueberry', 'token_grape',
   'bonus_rocket', 'bonus_bomb', 'bonus_rainbow', 'ui_plate', 'ice', 'crate', 'chain', 'acorn',
-  'ui_frame', 'p_spark', 'p_wedge', 'p_drop', 'p_ring', 'p_flash', 'bg_sky1',
+  'ui_frame', 'p_spark', 'p_wedge', 'p_drop', 'p_ring', 'p_flash', 'crate_2', 'ice_2',
 ] as const;
 
 class Game {
@@ -181,7 +193,11 @@ class Game {
       haptic: (kind) => this.haptic(kind),
       hud: (ev) => this.onHud(ev),
       label: (stepNo, x, y) => this.onLabel(stepNo, x, y),
-      cascade: (stepNo) => this.hud.cheer(stepNo >= 3),
+      cascade: (stepNo) => {
+        this.hud.cheer(stepNo >= 3);
+        // Изумление — на каскаде ×3 и выше.
+        if (stepNo >= 3) this.hud.surprise();
+      },
       discharge: () => this.say('voice.discharge'),
       shuffle: (free) => {
         if (free) this.say('voice.no_moves_shuffle');
@@ -189,8 +205,8 @@ class Game {
       gauge: () => this.hud.gaugePoint(),
     });
     this.stage.onGfx = () => this.applyMotion();
-    this.sky.style.backgroundImage = 'url("' + assetUrl('bg_sky1') + '")';
     this.bind();
+    this.guard();
     this.measure();
     this.applyMotion();
     this.boot.onStorageBroken(() => this.hud.toast(t('err.storage')));
@@ -201,7 +217,7 @@ class Game {
     this.tg.onActive((active) => this.onVisibility(!active));
 
     const saved = await this.levelStore.load().catch(() => null);
-    await preload(FIELD_ASSETS);
+    await preload([...FIELD_ASSETS, ('bg_sky' + chapterOf(saved ? saved.data.levelId : this.progress.level)) as AssetName]);
     const resumed = saved ? await this.resume(saved.data) : false;
     if (!resumed) {
       if (this.progress.level <= HOME_AFTER_LEVEL && !this.progress.homeSeen) await this.startLevel(this.progress.level);
@@ -247,6 +263,87 @@ class Game {
     });
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => this.applyMotion());
     window.setInterval(() => this.tick(), 250);
+  }
+
+  // ——— Ошибки (ТЗ 8.1) ———
+
+  private crashes = 0;
+  private lastCrash = 0;
+  private recovering = false;
+
+  /** Общий перехватчик ошибок и необработанных обещаний; восстановление после потери контекста WebGL. */
+  private guard(): void {
+    window.addEventListener('error', (e) => {
+      // Ошибки чужих скриптов приходят без подробностей — они не наши.
+      if (!e.error && /^Script error/i.test(e.message)) return;
+      this.onCrash(e.error ?? e.message);
+    });
+    window.addEventListener('unhandledrejection', (e) => this.onCrash(e.reason));
+    const canvas = this.stage.app.canvas;
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    canvas.addEventListener('webglcontextrestored', () => {
+      // Текстуры PixiJS загружает заново сам; атлас поля и подложку собираем под контекст ещё раз.
+      this.stage.invalidate();
+      if (this.screen === 'field' && this.session && !this.board.busy) void this.relayout();
+      else this.pendingLayout = true;
+    });
+  }
+
+  private onCrash(reason: unknown): void {
+    console.error(reason);
+    if (this.recovering || this.screen === 'boot') return;
+    const now = performance.now();
+    this.crashes = now - this.lastCrash > CRASH_WINDOW_MS ? 1 : this.crashes + 1;
+    this.lastCrash = now;
+    this.recovering = true;
+    void this.recover()
+      .catch((e) => console.error(e))
+      .finally(() => (this.recovering = false));
+  }
+
+  /** Упало поле — мягкий перезапуск с сохранённого хода; три падения подряд — предложение сбросить кэш. */
+  private async recover(): Promise<void> {
+    for (const tween of gsap.globalTimeline.getChildren(false, true, true)) tween.kill();
+    gsap.globalTimeline.resume();
+    this.fx.frozen = false;
+    this.board.busy = false;
+    this.pendingPause = false;
+    this.windows.reset();
+    await this.saving;
+    if (this.crashes >= CRASH_LIMIT) {
+      await new Promise<void>((resolve) => {
+        const again = (): void => void win.close().then(resolve);
+        const win = openError(
+          this.windows,
+          [
+            { key: 'btn.try_again', primary: true, run: again },
+            { key: 'btn.reset_cache', primary: false, run: () => void this.resetCache() },
+          ],
+          again,
+        );
+      });
+      this.crashes = 0;
+    }
+    if (this.screen !== 'field') {
+      await this.showHome();
+      return;
+    }
+    const saved = await this.levelStore.load().catch(() => null);
+    if (saved && (await this.resume(saved.data))) return;
+    if (this.homeOpen()) await this.showHome();
+    else await this.startLevel(Math.min(this.progress.level, LEVELS.length));
+  }
+
+  /** Сброс кэша: кэши браузера и сервис-воркеры; сохранение не трогается. */
+  private async resetCache(): Promise<void> {
+    try {
+      if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key);
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+      for (const r of regs) await r.unregister();
+    } catch {
+      /* кэша нет */
+    }
+    location.reload();
   }
 
   // ——— Вёрстка, режимы, жизнь страницы ———
@@ -315,8 +412,10 @@ class Game {
   private syncTicker(): void {
     const settling = performance.now() < this.keepUntil;
     const run = this.screen === 'field' && !this.hidden && !this.blocked && (this.windows.count === 0 || this.board.busy || settling);
-    if (run) this.stage.app.ticker.start();
-    else this.stage.app.ticker.stop();
+    if (run && !this.stage.app.ticker.started) {
+      this.stage.markResume();
+      this.stage.app.ticker.start();
+    } else if (!run) this.stage.app.ticker.stop();
   }
 
   private onVisibility(hidden: boolean): void {
@@ -329,6 +428,9 @@ class Game {
 
   private onWindows(open: number): void {
     this.windowRoot.style.pointerEvents = open > 0 ? 'auto' : 'none';
+    // Пока открыто окно, Громыч поля скрыт (в окне свой), а главная кнопка главной спрятана: лаймовая кнопка на экране одна.
+    this.hud.setRumbleVisible(open === 0);
+    this.home?.root.classList.toggle('modal', open > 0);
     if (open > 0) {
       this.hud.hideHand();
       // Частицы салюта и приземления доигрывают; затем поле под окном не перерисовывается.
@@ -376,6 +478,8 @@ class Game {
     }
     if (!s || this.screen !== 'field' || !this.gesture) return;
     if (!this.canInput()) return;
+    // Режим графики меняется только в покое поля, между ходами.
+    this.stage.applyPendingGfx();
     this.onGesture(this.gesture.tick(now));
     const idle = now - s.lastInput;
     // На уровне 1 рука показывает ход, если игрок не двигается 5 с.
@@ -505,10 +609,11 @@ class Game {
       lowSaid: said.includes('voice.moves_low'),
     };
     this.screen = 'field';
-    this.home?.root.classList.add('hidden');
-    for (const node of [this.sky, this.fieldRoot, this.canvasHost, this.hud.overlay]) node.classList.remove('hidden');
+    const chapter = chapterOf(def.id);
+    this.sky.style.backgroundImage = 'url("' + assetUrl(('bg_sky' + chapter) as AssetName) + '")';
+    this.swapScreen(this.fieldNodes(), this.home ? [this.home.root] : []);
     this.stage.resetGfx();
-    this.stage.setSky(1);
+    this.stage.setSky(chapter);
     this.measure();
     const l = fieldLayout(this.vp, model.w, model.h, this.tight);
     this.tight = l.tight;
@@ -527,6 +632,33 @@ class Game {
     this.syncTicker();
     this.updateHot();
     this.hud.setUndo(this.undoOffer());
+  }
+
+  private fieldNodes(): HTMLElement[] {
+    return [this.sky, this.fieldRoot, this.canvasHost, this.hud.overlay];
+  }
+
+  /** Смена экрана: 280 мс, сдвиг и растворение (ТЗ 7.7). */
+  private swapScreen(show: HTMLElement[], hide: HTMLElement[]): void {
+    const visible = hide.filter((n) => !n.classList.contains('hidden'));
+    for (const n of show) n.classList.remove('hidden');
+    gsap.killTweensOf([...show, ...hide]);
+    gsap.set([...show, ...hide], { clearProps: 'opacity,transform' });
+    if (visible.length === 0 || this.reduced() || document.getElementById('splash')) {
+      for (const n of hide) n.classList.add('hidden');
+      return;
+    }
+    gsap.fromTo(show, { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: SCREEN_SWAP_S, ease: 'power2.inOut', clearProps: 'opacity,transform' });
+    gsap.to(hide, {
+      opacity: 0,
+      x: -24,
+      duration: SCREEN_SWAP_S,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        for (const n of hide) n.classList.add('hidden');
+        gsap.set(hide, { clearProps: 'opacity,transform' });
+      },
+    });
   }
 
   private greet(): void {
@@ -704,6 +836,8 @@ class Game {
       else this.showLose(plan.result);
       return;
     }
+    if (!plan.rejected) this.crashes = 0;
+    this.stage.applyPendingGfx();
     this.updateHot();
     this.hud.setUndo(this.undoOffer());
     // Первый разряд ведёт рука.
@@ -738,6 +872,8 @@ class Game {
       if (ev.full && was < 100) {
         this.sound('full');
         this.hud.setMood('happy');
+        // Заряд полон: Громыч — «изумление».
+        this.hud.surprise(2400);
         this.hud.cheer(true);
         this.say('voice.charge_full');
       } else if (!ev.full && ev.threshold > 0 && ev.value >= ev.threshold * CHARGE_ALMOST && was < CHARGE_ALMOST * 100) this.say('voice.charge_almost');
@@ -764,6 +900,8 @@ class Game {
     this.tg.closingConfirmation(false);
     this.hud.setMood('happy');
     this.hud.hush();
+    this.hud.finishMoves();
+    this.hud.setUndo(null);
     const levelId = s.def.id;
     const win = openWin(this.windows, {
       stars: res.stars,
@@ -798,8 +936,6 @@ class Game {
     };
     this.hud.setUndo(null);
     const win = openLose(this.windows, {
-      undo: this.undoOffer(),
-      onUndo: () => void win.close().then(() => this.undo()),
       dead: res.reason === 'deadBoard',
       offer,
       extra: EXTRA_MOVES,
@@ -816,9 +952,10 @@ class Game {
         void win.close().then(() => this.beginLevel(levelId));
       },
       // «Назад» в окне проигрыша ведёт на главную: жизнь списывается, новая попытка не начинается.
-      onHome: () => {
+      // Пока главный экран ещё не открыт (уровни 1–3), вести некуда — это то же, что «Заново».
+      onBack: () => {
         leave();
-        void win.close().then(() => this.showHome());
+        void win.close().then(() => (this.homeOpen() ? this.showHome() : this.beginLevel(levelId)));
       },
     });
   }
@@ -848,11 +985,13 @@ class Game {
         const confirm = openQuitConfirm(
           this.windows,
           () => {
-            this.progress = countLoss(spendLife(this.progress, Date.now()), this.session ? this.session.def.id : 0);
+            const levelId = this.session ? this.session.def.id : this.progress.level;
+            this.progress = countLoss(spendLife(this.progress, Date.now()), levelId);
             void this.saveProgress();
             this.clearLevel();
             this.session = null;
-            void this.windows.closeAll().then(() => this.showHome());
+            // До первого показа главного экрана «Выйти» начинает тот же уровень заново.
+            void this.windows.closeAll().then(() => (this.homeOpen() ? this.showHome() : this.beginLevel(levelId)));
           },
           () => void confirm.close(),
         );
@@ -861,17 +1000,32 @@ class Game {
     );
   }
 
+  /** Главный экран уже открыт игроку (после уровня 3) — на него можно вести. */
+  private homeOpen(): boolean {
+    return this.progress.homeSeen || this.progress.level > HOME_AFTER_LEVEL;
+  }
+
+  /** Часть «экраны»: три повтора загрузки, затем плашка с кнопкой «Повторить». */
   private async loadScreens(): Promise<typeof import('./ui/screens')> {
-    if (!this.screens) this.screens = await import('./ui/screens');
+    while (!this.screens) {
+      try {
+        this.screens = await loadPart(() => import('./ui/screens'));
+      } catch {
+        await new Promise<void>((resolve) => {
+          const again = (): void => void win.close().then(resolve);
+          const win = openError(this.windows, [{ key: 'btn.try_again', primary: true, run: again }], again);
+        });
+      }
+    }
     return this.screens;
   }
 
   private async openSettingsWindow(): Promise<void> {
     const screens = await this.loadScreens();
     const win = screens.openSettings(this.windows, {
-      settings: this.progress.settings,
-      lang: this.lang,
-      reduced: this.reduced(),
+      settings: () => this.progress.settings,
+      lang: () => this.lang,
+      reduced: () => this.reduced(),
       version: VERSION,
       onClose: () => void win.close(),
       onChange: (patch: Partial<Settings>) => {
@@ -882,14 +1036,13 @@ class Game {
         if (patch.voice === false) this.hud.hush();
         if (patch.reduceMotion !== undefined) this.applyMotion();
         if (patch.lang && patch.lang !== this.lang) {
-          // Язык меняется сразу: окно настроек и экран под ним собираются заново.
+          // Язык меняется сразу: переводится всё видимое — поле, главная и все открытые окна.
           this.lang = patch.lang;
           setLang(patch.lang);
           document.title = t('title.game');
           this.hud.retext();
           if (this.screen === 'home') this.renderHome();
-          void win.close();
-          void this.openSettingsWindow();
+          this.windows.retext();
         }
       },
     });
@@ -908,9 +1061,8 @@ class Game {
     this.screen = 'home';
     this.progress = { ...withLives(this.progress, Date.now()), homeSeen: true };
     void this.saveProgress();
-    for (const node of [this.sky, this.fieldRoot, this.canvasHost, this.hud.overlay]) node.classList.add('hidden');
-    this.home.root.classList.remove('hidden');
     this.renderHome();
+    this.swapScreen([this.home.root], this.fieldNodes());
     this.tg.closingConfirmation(false);
     this.syncBack();
     this.syncTicker();
@@ -924,6 +1076,7 @@ class Game {
     this.home.render({
       level,
       allDone,
+      chapter: chapterOf(level),
       lives: lives.lives,
       maxLives: MAX_LIVES,
       nextLifeIn: lives.nextIn,
@@ -942,30 +1095,33 @@ class Game {
       for (let i = 0; i < s.goalsLeft.length; i++) goals += before.goalsLeft[i] - s.goalsLeft[i];
       return (s.status === STATUS_WON ? 100000 : 0) + goals * 100 + (s.charge - before.charge) * 10 + s.score / 1000;
     };
+    const pick = (sign: number): { a: number; b: number } | null => {
+      const s = this.session;
+      if (!s) return null;
+      const full = this.full();
+      let top: { a: number; b: number } | null = null;
+      let topValue = -Infinity;
+      for (const m of legalMoves(s.state)) {
+        for (const [a, b] of [[m.a, m.b], [m.b, m.a]]) {
+          const next = stepQuiet(s.state, { t: full && m.match ? 'discharge' : 'swap', a, b });
+          if (next === s.state) continue;
+          const v = sign * value(next, s.state);
+          if (v > topValue) {
+            topValue = v;
+            top = { a, b };
+          }
+        }
+      }
+      return top;
+    };
     const api = {
       screen: (): string => (this.windows.top() ? 'window:' + (this.windows.top() as { name: string }).name : this.screen),
       busy: (): boolean => this.board.busy,
       moves: (): Move[] => (this.session ? legalMoves(this.session.state) : []),
       /** Лучший ход жадной оценкой: победа, продвижение цели, заряд. */
-      best: (): { a: number; b: number } | null => {
-        const s = this.session;
-        if (!s) return null;
-        const full = this.full();
-        let top: { a: number; b: number } | null = null;
-        let topValue = -1;
-        for (const m of legalMoves(s.state)) {
-          for (const [a, b] of [[m.a, m.b], [m.b, m.a]]) {
-            const next = stepQuiet(s.state, { t: full && m.match ? 'discharge' : 'swap', a, b });
-            if (next === s.state) continue;
-            const v = value(next, s.state);
-            if (v > topValue) {
-              topValue = v;
-              top = { a, b };
-            }
-          }
-        }
-        return top;
-      },
+      best: (): { a: number; b: number } | null => pick(1),
+      /** Худший ход той же оценкой — чтобы автотест мог проиграть уровень. */
+      worst: (): { a: number; b: number } | null => pick(-1),
       play: (a: number, b: number): Promise<void> => this.move(a, b),
       state: (): Record<string, unknown> | null => {
         const s = this.session;
@@ -990,6 +1146,12 @@ class Game {
       speed: (k: number): void => void gsap.globalTimeline.timeScale(k),
       gfx: (): unknown => ({ ...this.stage.gfx, mode: this.mode(), density: this.stage.density, particles: this.fx.liveCount() }),
       back: (): void => this.back(),
+      /** Только с ?debug=1: уронить поле (проверка мягкого перезапуска). */
+      crash: (): void => {
+        if (new URLSearchParams(location.search).get('debug') === '1') window.setTimeout(() => {
+          throw new Error('debug crash');
+        }, 0);
+      },
       /** Только с ?debug=1: перейти к уровню (для снимков экранов дальних уровней). */
       jump: async (level: number, coins = 0): Promise<void> => {
         if (new URLSearchParams(location.search).get('debug') !== '1') return;

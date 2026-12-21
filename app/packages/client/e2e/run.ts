@@ -15,7 +15,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as { chromium: { launch(): Promise<Browser> } };
 
 const PUBLIC = fileURLToPath(new URL('../../../../public', import.meta.url));
-const SHOTS = fileURLToPath(new URL('../../../reports/shots', import.meta.url));
+// Снимки прогона — в неотслеживаемый каталог: отслеживаемые app/reports/shots сценарий не трогает.
+const SHOTS = fileURLToPath(new URL('../../../reports/shots-e2e', import.meta.url));
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -30,6 +31,7 @@ interface Storm {
   busy(): boolean;
   moves(): { a: number; b: number; match: boolean; bonus: boolean }[];
   best(): { a: number; b: number } | null;
+  worst(): { a: number; b: number } | null;
   play(a: number, b: number): Promise<void>;
   state(): { level: number; movesLeft: number; movesUsed: number; charge: number; threshold: number; status: number; hash: number; actions: number; cell: number; tight: boolean; goalsLeft: number[] } | null;
   progress(): { level: number; coins: number; lives: number; stars: Record<string, number> };
@@ -39,6 +41,7 @@ interface Storm {
   gfx(): { fps: number; light: boolean; mode: string; density: number; particles: number };
   back(): void;
   jump(level: number, coins?: number): Promise<void>;
+  crash(): void;
 }
 declare global {
   interface Window {
@@ -78,9 +81,11 @@ function check(ok: boolean, what: string): void {
 
 async function open(ctx: BrowserContext, url: string): Promise<Page> {
   const page = await ctx.newPage();
-  page.on('pageerror', (e: Error) => errors.push('pageerror: ' + e.message));
+  page.on('pageerror', (e: Error) => {
+    if (!/debug crash/.test(e.message)) errors.push('pageerror: ' + e.message);
+  });
   page.on('console', (m: any) => {
-    if (m.type() === 'error' && !/telegram|ERR_FAILED|ERR_BLOCKED|net::/i.test(m.text())) errors.push('console: ' + m.text());
+    if (m.type() === 'error' && !/telegram|ERR_FAILED|ERR_BLOCKED|net::|debug crash|WebGL|context/i.test(m.text())) errors.push('console: ' + m.text());
   });
   // Скрипт Telegram в песочнице недоступен: игра обязана работать и без него.
   await page.route(/telegram\.org/, (route: any) => route.abort());
@@ -113,6 +118,19 @@ async function playOut(page: Page, limit = 80): Promise<string> {
       if (mv) await window.__storm.play(mv.a, mv.b);
     });
   }
+  return screen(page);
+}
+
+/** Играет первыми попавшимися ходами до окна (обычно — до проигрыша). */
+async function playBadly(page: Page): Promise<string> {
+  await page.evaluate(() => window.__storm.speed(6));
+  for (let i = 0; i < 80 && (await screen(page)) === 'field'; i++) {
+    await page.evaluate(async () => {
+      const m = window.__storm.worst();
+      if (m) await window.__storm.play(m.a, m.b);
+    });
+  }
+  await page.evaluate(() => window.__storm.speed(1));
   return screen(page);
 }
 
@@ -251,6 +269,14 @@ async function main(): Promise<void> {
     await page.waitForTimeout(600);
     check((await page.locator('.window h2').last().textContent()) === 'Settings', 'язык переключается в настройках');
     await shot(page, '390-12-settings-en');
+    await clickButton(page, 'Close');
+    await waitScreen(page, 'window:pause');
+    await page.waitForTimeout(400);
+    check((await page.locator('.window h2').last().textContent()) === 'Paused', 'после смены языка окно паузы под настройками тоже переведено');
+    check((await page.locator('.moves .cap').textContent()) === 'Moves', 'и поле под окнами переведено');
+    await shot(page, '390-12b-pause-en');
+    await page.locator('.window .corner .icon-btn').click();
+    await waitScreen(page, 'window:settings');
     await page.locator('.seg button', { hasText: 'Русский' }).click();
     await page.waitForTimeout(600);
     await clickButton(page, 'Закрыть');
@@ -265,13 +291,54 @@ async function main(): Promise<void> {
     await waitScreen(page, 'field');
     check(true, '«Назад» в подтверждении возвращает в паузу, в паузе — продолжает игру');
 
+    // Упало поле — мягкий перезапуск с сохранённого хода.
+    const beforeCrash = await page.evaluate(() => window.__storm.state());
+    await page.evaluate(() => window.__storm.crash());
+    await page.waitForTimeout(900);
+    await page.waitForFunction(() => window.__storm.screen() === 'field' && !window.__storm.busy(), null, { timeout: 10000 });
+    const afterCrash = await page.evaluate(() => window.__storm.state());
+    check(afterCrash?.hash === beforeCrash?.hash && afterCrash?.level === 2, 'после падения поле перезапущено с того же хода');
+    // Три падения подряд — предложение сбросить кэш.
+    await page.evaluate(() => window.__storm.crash());
+    await page.waitForTimeout(900);
+    await page.evaluate(() => window.__storm.crash());
+    await waitScreen(page, 'window:error');
+    await page.waitForTimeout(400);
+    check((await page.locator('.window .btn', { hasText: 'Сбросить кэш' }).count()) === 1, 'три падения подряд: предложено сбросить кэш');
+    await shot(page, '390-13b-crash-three');
+    await clickButton(page, 'Повторить');
+    await page.waitForFunction(() => window.__storm.screen() === 'field' && !window.__storm.busy(), null, { timeout: 10000 });
+    check((await page.evaluate(() => window.__storm.state()))?.hash === beforeCrash?.hash, 'после «Повторить» уровень на том же ходе');
+
+    // Потеря графического контекста и восстановление.
+    const lost = await page.evaluate(async () => {
+      const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+      const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+      const ext = gl ? gl.getExtension('WEBGL_lose_context') : null;
+      if (!ext) return false;
+      ext.loseContext();
+      await new Promise((r) => setTimeout(r, 300));
+      ext.restoreContext();
+      await new Promise((r) => setTimeout(r, 1200));
+      return true;
+    });
+    if (lost) {
+      await page.evaluate(async () => {
+        const m = window.__storm.best();
+        if (m) await window.__storm.play(m.a, m.b);
+      });
+      await page.waitForTimeout(300);
+      await shot(page, '390-13c-after-context-loss');
+      check((await page.evaluate(() => window.__storm.state()))?.actions === 4, 'после потери и восстановления контекста WebGL игра продолжается');
+    } else console.log('  (расширения WEBGL_lose_context нет — потеря контекста не проверена)');
+
     // Доиграть уровни 2 и 3 — главный экран впервые после уровня 3.
     await page.evaluate(() => window.__storm.speed(5));
     for (const level of [2, 3]) {
       const end = await playOut(page);
       if (end === 'window:lose') {
         await page.waitForTimeout(300);
-        await clickButton(page, 'Ещё');
+        await clickButton(page, '+5');
         await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.status === 0, null, { timeout: 20000 });
         const again = await playOut(page);
         check(again === 'window:win', 'уровень ' + level + ' пройден после бесплатных «+5 ходов»');
@@ -293,6 +360,7 @@ async function main(): Promise<void> {
     await waitScreen(page, 'window:pick');
     await page.waitForTimeout(700);
     check((await page.locator('.card .pick').count()) === 1, 'на карточке вида разряда — метка «Советую»');
+    check(!(await page.locator('#home .btn.primary').isVisible()), 'под окном выбора главная кнопка главного экрана спрятана');
     await shot(page, '390-15-pick-discharge');
     await clickButton(page, 'Играть');
     await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.level === 12, null, { timeout: 20000 });
@@ -314,6 +382,47 @@ async function main(): Promise<void> {
     check(coinsBefore - coinsAfter === 150, '«Страховка» вернула ход и списала 150 монет');
     check((await page.locator('.undo-box .btn').count()) === 0, 'вторая «Страховка» за уровень не предлагается');
 
+    // Уровень 4: «+5 ходов» бесплатно дважды, платных нет.
+    await page.evaluate(() => window.__storm.jump(4, 500));
+    await page.locator('#home .btn.primary').click();
+    await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.level === 4, null, { timeout: 20000 });
+    let frees = 0;
+    for (let round = 0; round < 3; round++) {
+      const end4 = await playBadly(page);
+      if (end4 !== 'window:lose') break;
+      await page.waitForTimeout(500);
+      if (round === 0) await shot(page, '390-16c-lose-level4');
+      const free = await page.locator('.window .btn.primary .tag', { hasText: 'Бесплатно' }).count();
+      if (free === 0) {
+        check((await page.locator('.window .btn').count()) === 1, 'уровень 4: после двух бесплатных в окне только «Заново», цен нет');
+        break;
+      }
+      frees++;
+      await clickButton(page, '+5');
+      await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.status === 0, null, { timeout: 20000 });
+    }
+    console.log('  уровень 4: бесплатных «+5 ходов» предложено ' + frees);
+    check(frees <= 2, 'уровень 4: бесплатных «+5 ходов» не больше двух');
+
+    // Уровень 14: одно бесплатное, затем платное за 100 монет.
+    await page.evaluate(() => window.__storm.jump(14, 0));
+    await page.locator('#home .btn.primary').click();
+    await waitScreen(page, 'window:pick');
+    await clickButton(page, 'Играть');
+    await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.level === 14, null, { timeout: 20000 });
+    if ((await playBadly(page)) === 'window:lose') {
+      await page.waitForTimeout(500);
+      await clickButton(page, '+5');
+      await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.status === 0, null, { timeout: 20000 });
+      if ((await playBadly(page)) === 'window:lose') {
+        await page.waitForTimeout(600);
+        await shot(page, '390-16d-lose-level14-paid');
+        check((await page.locator('.window .btn.primary .tag', { hasText: '100' }).count()) === 1, 'уровень 14: второе «+5 ходов» — за 100 монет');
+        const labels = await page.locator('.window .btn').allTextContents();
+        check(labels.length === 2, 'в окне проигрыша одно предложение и «Заново» — «Страховки» там нет: ' + labels.join(' | '));
+      }
+    }
+
     // Уровень 20 (8×8, четыре цели) и окно проигрыша.
     await page.evaluate(() => window.__storm.jump(20, 0));
     await page.locator('#home .btn.primary').click();
@@ -324,21 +433,12 @@ async function main(): Promise<void> {
     check(l20 !== null && l20.level === 20 && l20.cell >= 46, 'уровень 20: клетка ' + l20?.cell + ' px');
     await page.waitForTimeout(600);
     await shot(page, '390-17-level20');
-    await page.evaluate(() => window.__storm.speed(6));
-    // Худшие ходы: первый попавшийся — до проигрыша.
-    for (let i = 0; i < 60 && (await screen(page)) === 'field'; i++) {
-      await page.evaluate(async () => {
-        const all = window.__storm.moves();
-        const m = all.find((x) => x.match && !x.bonus) ?? all[0];
-        if (m) await window.__storm.play(m.a, m.b);
-      });
-    }
-    await page.evaluate(() => window.__storm.speed(1));
+    await playBadly(page);
     if ((await screen(page)) === 'window:lose') {
       await page.waitForTimeout(600);
       await shot(page, '390-18-lose');
       check((await page.locator('.window .btn.primary').count()) === 1, 'в окне проигрыша одна главная кнопка');
-      await clickButton(page, 'Ещё');
+      await clickButton(page, '+5');
       await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.movesLeft === 5, null, { timeout: 20000 });
       check((await page.evaluate(() => window.__storm.state()?.movesLeft)) === 5, 'бесплатные «+5 ходов» добавили 5 ходов');
     } else console.log('  (уровень 20 случайно пройден — окно проигрыша не снято)');
@@ -354,10 +454,27 @@ async function main(): Promise<void> {
     check(small !== null && small.tight && small.cell === 47, 'на 320×568 тесный режим, клетка 47 px (6×6, половина высоты)');
     await page.waitForTimeout(600);
     await shot(page, '320-01-level1');
+    // Уровень 1, главный экран ещё не открыт: «Назад» из проигрыша — это «Заново» того же уровня.
+    if ((await playBadly(page)) === 'window:lose') {
+      await page.waitForTimeout(600);
+      await shot(page, '320-01b-lose-level1');
+      const head = await page.evaluate(() => {
+        const m = document.querySelector('.window .mascot') as HTMLElement;
+        const hud = document.querySelector('.hud-top') as HTMLElement;
+        return { top: m.getBoundingClientRect().top, hud: hud.getBoundingClientRect().bottom };
+      });
+      check(head.top >= head.hud - 1, 'на 320×568 голова Громыча в окне проигрыша не перекрывает верхнюю панель');
+      check(!(await page.locator('.rumble').isVisible()), 'пока открыто окно с Громычем, Громыч поля скрыт');
+      await page.evaluate(() => window.__storm.back());
+      await page.waitForFunction(() => window.__storm.screen() === 'field' && window.__storm.state()?.movesUsed === 0, null, { timeout: 20000 });
+      const pr = await page.evaluate(() => window.__storm.progress());
+      check(pr.level === 1 && pr.lives === 4, '«Назад» из проигрыша на уровне 1: тот же уровень заново, жизнь списана, главной нет');
+    } else console.log('  (уровень 1 плохими ходами не проигран — «Назад» из проигрыша не проверен)');
     await page.evaluate(() => window.__storm.speed(5));
     const end = await playOut(page);
     await page.evaluate(() => window.__storm.speed(1));
     await page.waitForTimeout(1600);
+    check((await page.locator('.moves .num').textContent()) === '0' || end !== 'window:win', 'после салюта счётчик ходов под окном победы показывает 0');
     await shot(page, '320-02-' + end.replace('window:', ''));
     await page.evaluate(() => window.__storm.jump(20, 0));
     await page.waitForTimeout(600);

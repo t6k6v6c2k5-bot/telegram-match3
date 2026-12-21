@@ -157,15 +157,22 @@ export function totalSparks(p: Progress): number {
 
 export type LoseOffer = { kind: 'free' } | { kind: 'paid'; price: number } | { kind: 'none' };
 
+/** Сколько раз «+5 ходов» бесплатны и сколько платны по 100 монет (таблица ТЗ 5.5). */
+export function extraMovesPlan(levelId: number): { free: number; paid: number } {
+  if (levelId <= 6) return { free: 2, paid: 0 };
+  if (levelId <= QUIET_LEVELS) return { free: 1, paid: 0 };
+  return { free: 1, paid: 3 };
+}
+
 /**
- * Что предложить в окне проигрыша: первое «+5 ходов» бесплатно, затем до трёх раз по 100 монет —
- * только если монет хватает; на уровнях 1–10 окно тихое, без цен.
+ * Что предложить в окне проигрыша: уровни 1–6 — два бесплатных «+5 ходов», 7–10 — одно, без цен;
+ * с 11-го — одно бесплатное и до трёх по 100 монет; платная кнопка видна, только если монет хватает.
  */
 export function loseOffer(levelId: number, extraUsed: number, coins: number, canExtend: boolean): LoseOffer {
   if (!canExtend) return { kind: 'none' };
-  if (extraUsed === 0) return { kind: 'free' };
-  if (levelId <= QUIET_LEVELS) return { kind: 'none' };
-  if (extraUsed >= 4 || coins < EXTRA_MOVES_PRICE) return { kind: 'none' };
+  const plan = extraMovesPlan(levelId);
+  if (extraUsed < plan.free) return { kind: 'free' };
+  if (extraUsed >= plan.free + plan.paid || coins < EXTRA_MOVES_PRICE) return { kind: 'none' };
   return { kind: 'paid', price: EXTRA_MOVES_PRICE };
 }
 

@@ -1,7 +1,7 @@
 // Сцена PixiJS: слои поля, подложка, рама, плотность пикселей, замер времени кадра.
 import { Application, Container, Graphics, Sprite, Texture, UPDATE_PRIORITY } from 'pixi.js';
 import { renderDensity, type FieldLayout } from '../core/layout';
-import { nextGfxMode, startGfxMode, WINDOW, type GfxMode } from '../core/perf';
+import { nextGfxMode, sampleCounts, startGfxMode, WINDOW, type GfxMode } from '../core/perf';
 import { hexRgba, num, rgba, S, shade, TOK } from '../core/tokens';
 import { decode } from './assets';
 import { buildGlowAtlas, buildPieceAtlas, type Atlas, type GlowKey, type PieceKey } from './atlas';
@@ -27,6 +27,7 @@ export class Stage {
   zone = new Graphics();
   hot = new Container();
   pieces = new Container();
+  glints = new Container();
   ice = new Container();
   dim = new Graphics();
   glow = new Container();
@@ -41,6 +42,12 @@ export class Stage {
   onGfx: ((mode: GfxMode) => void) | null = null;
   private trash: Atlas<PieceKey>[] = [];
   private frameTimes: number[] = [];
+  private intervals: number[] = [];
+  private pending: GfxMode | null = null;
+  private lastFrame = 0;
+  private stale = false;
+  private levelStart = 0;
+  private resumedAt = 0;
   private frameStart = 0;
   private width = 1;
   private height = 1;
@@ -58,31 +65,67 @@ export class Stage {
       height: 1,
     });
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.under, this.zone, this.hot, this.pieces, this.ice, this.dim, this.glow, this.frame, this.parts);
+    this.world.addChild(this.under, this.zone, this.hot, this.pieces, this.glints, this.ice, this.dim, this.glow, this.frame, this.parts);
     this.app.stage.addChild(this.world);
     this.glowAtlas = await buildGlowAtlas();
     this.app.ticker.add(() => (this.frameStart = performance.now()), null, UPDATE_PRIORITY.INTERACTION);
     this.app.ticker.add(() => this.measure(), null, UPDATE_PRIORITY.UTILITY);
   }
 
-  /** Время работы кадра (скрипт и отрисовка) → решение о частоте и лёгкой графике (ТЗ 8.6). */
+  /**
+   * Время работы кадра (скрипт и отрисовка) и интервал между кадрами → решение о частоте и лёгкой
+   * графике (ТЗ 8.6). Первые 2 с уровня и 1 с после возврата из фона не считаются. Решение
+   * откладывается: применяется в покое поля, между ходами (applyPendingGfx).
+   */
   private measure(): void {
-    if (this.pinned || this.gfx.light) return;
-    this.frameTimes.push(performance.now() - this.frameStart);
+    const now = performance.now();
+    const interval = now - this.lastFrame;
+    this.lastFrame = now;
+    if (this.pinned || this.gfx.light || this.pending) return;
+    if (!sampleCounts(now - this.levelStart, now - this.resumedAt)) {
+      this.frameTimes = [];
+      this.intervals = [];
+      return;
+    }
+    this.frameTimes.push(now - this.frameStart);
+    this.intervals.push(interval);
     if (this.frameTimes.length < WINDOW) return;
-    const next = nextGfxMode(this.frameTimes, this.gfx);
+    const next = nextGfxMode(this.frameTimes, this.gfx, this.intervals);
     this.frameTimes = [];
-    if (next === this.gfx) return;
+    this.intervals = [];
+    if (next !== this.gfx) this.pending = next;
+  }
+
+  /** Вызывается, когда поле ждёт хода: переход режима графики применяется только здесь. */
+  applyPendingGfx(): boolean {
+    const next = this.pending;
+    if (!next) return false;
+    this.pending = null;
     this.gfx = next;
     this.app.ticker.maxFPS = next.fps === 30 ? 30 : 0;
     this.onGfx?.(next);
+    return true;
+  }
+
+  /** Отрисовка возобновилась (возврат из фона, закрытое окно): секунду замер не идёт. */
+  markResume(): void {
+    this.resumedAt = performance.now();
+    this.lastFrame = this.resumedAt;
   }
 
   /** Каждый уровень начинается с 60 к/с в обычной графике. */
   resetGfx(): void {
     this.gfx = startGfxMode();
+    this.pending = null;
     this.frameTimes = [];
+    this.intervals = [];
+    this.levelStart = performance.now();
     this.app.ticker.maxFPS = 0;
+  }
+
+  /** Потеря графического контекста: атлас поля собирается заново при следующей вёрстке. */
+  invalidate(): void {
+    this.stale = true;
   }
 
   resize(width: number, height: number): void {
@@ -101,7 +144,8 @@ export class Stage {
   async layout(l: FieldLayout, shape: BoardShape): Promise<void> {
     const d = this.density;
     const slot = Math.max(8, Math.ceil(l.cell * d));
-    if (!this.pieceAtlas || this.pieceAtlas.slot !== slot) {
+    if (!this.pieceAtlas || this.pieceAtlas.slot !== slot || this.stale) {
+      this.stale = false;
       if (this.pieceAtlas) this.trash.push(this.pieceAtlas);
       this.pieceAtlas = await buildPieceAtlas(slot);
     }
