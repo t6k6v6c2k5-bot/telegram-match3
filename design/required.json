@@ -1,6 +1,6 @@
 {
- "version": 1,
- "comment": "Ключи, которые обязаны быть в design/tokens.json (ТЗ 7.4.1, 7.9, 7.10). Источник правды для tools/check_tokens.py: скрипт читает этот список, а не текст ТЗ. Путь — через точку; у массивов и цветов указано точное значение, у остальных — только наличие ключа.",
+ "version": 2,
+ "comment": "Ключи, которые обязаны быть в design/tokens.json (ТЗ 7.4.1, 7.9, 7.10). Источник правды для tools/check_tokens.py: скрипт читает этот список, а не текст ТЗ. Путь — через точку; у массивов и цветов указано точное значение, у остальных — только наличие ключа. Ключ contrastPairs (ТЗ 7.4.1): допустимые пары «текст или значок / подложка»; ratio — контраст по WCAG, округлён до сотых; use: any — любой текст (не ниже 4,5), large — только крупный текст от 24 px и значки (не ниже 3), large_or_icon_with_word — только крупный текст или значок со словом рядом. Пары, которых здесь нет, для текста запрещены.",
  "keys": [
   "version",
   "color.violet-900",
@@ -89,5 +89,23 @@
   "board.maxCols": 8,
   "board.maxRows": 8,
   "mascot.body": "#B9A6F2"
- }
+ },
+ "contrastRules": {"smallTextMin": 4.5, "largeTextMin": 3.0, "largeTextFromPx": 24},
+ "contrastPairs": [
+  {"fg": "cream-50", "bg": "violet-900", "ratio": 16.38, "use": "any"},
+  {"fg": "cream-50", "bg": "violet-700", "ratio": 11.78, "use": "any"},
+  {"fg": "cream-50", "bg": "violet-500", "ratio": 5.94, "use": "any"},
+  {"fg": "ink-900", "bg": "lime-400", "ratio": 12.74, "use": "any"},
+  {"fg": "ink-900", "bg": "cream-50", "ratio": 17.02, "use": "any"},
+  {"fg": "ink-900", "bg": "brass-500", "ratio": 7.64, "use": "any"},
+  {"fg": "brass-500", "bg": "violet-900", "ratio": 7.35, "use": "any"},
+  {"fg": "brass-500", "bg": "violet-700", "ratio": 5.28, "use": "any"},
+  {"fg": "lime-400", "bg": "violet-900", "ratio": 12.26, "use": "any"},
+  {"fg": "lime-400", "bg": "violet-700", "ratio": 8.81, "use": "any"},
+  {"fg": "danger-500", "bg": "violet-900", "ratio": 4.51, "use": "any"},
+  {"fg": "lime-400", "bg": "violet-500", "ratio": 4.44, "use": "large"},
+  {"fg": "cream-50", "bg": "danger-500", "ratio": 3.64, "use": "large"},
+  {"fg": "brass-700", "bg": "violet-900", "ratio": 3.5, "use": "large"},
+  {"fg": "danger-500", "bg": "violet-700", "ratio": 3.24, "use": "large_or_icon_with_word"}
+ ]
 }

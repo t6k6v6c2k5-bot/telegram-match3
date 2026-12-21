@@ -1,0 +1,9 @@
+# Стиль по умолчанию — «глянцевая игрушка без контура, без земли, без контрового света», версия 1.
+# Этим запросом сделан предварительный набор ночи 21.12.2026 (36 картинок). Подставляются {object}, {extra}, {key}.
+# Источник текста — скрипт ночной пачки; зёрна не сохранялись (в манифестах seed: null).
+# Золотого блика справа сверху в запросе нет: в этом наборе его рисует движок (ТЗ 7.3, шаг 6).
+# Проба зерна (задача 0.3): этот запрос с {object} = "pear", {extra} пусто, {key} = "magenta #FF00FF", без образцов, 1024×1024.
+A single {object}, glossy smooth 3D toy game icon, saturated colors, no outline, edges slightly darker than the center,
+one soft highlight at the upper left, front view, centered, fills 75% of the frame, floating in empty space,
+no ground, no floor, no cast shadow, no rim light, no backlight, no glow, no reflection of the background on the object,
+soft even studio light from the upper left, no text, no face{extra}, perfectly flat uniform pure {key} background
